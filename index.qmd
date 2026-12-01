@@ -1,25 +1,39 @@
 ---
 title: "Vocal convergence and social behavior in budgerigars"
-subtitle: "Analysis reports"
+subtitle: "Analysis report"
 author: "Marcelo Araya-Salas"
 toc: false
 ---
 
-This site contains the statistical analysis of how social interactions and vocal convergence influence each other in budgerigars (*Melopsittacus undulatus*). Twelve groups of four birds (Young and Old treatments) were recorded over five consecutive acoustic blocks, and proximity, affiliative and agonistic interactions were scored from video during the same period. Acoustic similarity between the two birds of each dyad was measured as the energy distance between their call distributions in acoustic space (PCA on MFCC descriptors).
+This site contains the statistical analysis of how social interactions and vocal convergence influence each other in budgerigars (*Melopsittacus undulatus*). Twelve groups of four birds (Young and Old treatments) were recorded over five consecutive acoustic blocks, and proximity, affiliative and agonistic interactions were scored from video during the same period.
+
+Acoustic similarity between the two birds of each dyad is the energy distance between their call distributions. Calls are represented by BirdNET V2.4 embeddings of 2 s clips (each call with the real background before and after it, padded with background noise where the recording did not contain enough), reduced to the principal components kept by parallel analysis.
 
 ## Analysis report
 
-- **[Statistical analysis](scripts/stats_v06_energy.qmd)**: energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of acoustic change during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), and robustness checks (placebo, prior sensitivity)
+- **[Statistical analysis](scripts/stats_v06_birdnet.qmd)**: BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of acoustic change during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), and robustness checks (placebo, prior sensitivity)
+
+## Choice of acoustic representation
+
+Three representations were compared by how clearly the calls form groups (modularity of a nearest-neighbour graph, and silhouette width), using MFCC summaries and BirdNET embeddings. Each space was reduced by parallel analysis and then projected to 2D with UMAP:
+
+| Representation | Modularity | Silhouette |
+|---|---|---|
+| MFCC | 0.966 | 0.474 |
+| BirdNET | 0.981 | 0.614 |
+
+Both sets of scores are above the values expected from shuffled data, and BirdNET separates calls better at every neighbourhood size tested (k = 10, 15 and 30). BirdNET was therefore used for the analysis.
 
 ## Main results
 
-- Dyads with **more affiliative or agonistic interactions** during a period **converged acoustically** over that period, while dyads that spent more time close together diverged slightly, after accounting for the other behaviors. These associations improved out-of-sample prediction over a model without social predictors
-- In time-ordered (cross-lagged) models, more affiliative and agonistic interactions in one block were followed by acoustic convergence in the next block (suggestive: probability of direction 0.95 to 0.96)
-- Dyads that sounded more different tended to have more affiliative interactions in the following block (suggestive; credible under a wider prior)
-- A placebo model using future social behavior found no effects, so the associations are unlikely to reflect stable dyad-level tendencies
+- **Agonistic interactions predict later convergence.** Dyads with more agonistic interactions in one block became more similar acoustically in the next block (median −0.20, 95% CI [−0.34, −0.06]).
+- **Affiliative interactions go with convergence in the same period** (median −0.17, 95% CI [−0.29, −0.06]).
+- **Proximity has no detectable effect** on acoustic change in either direction.
+- **Acoustic similarity does not clearly predict later social behaviour.** The affiliative effect is close to the threshold but not supported.
+- **A placebo model using future social behaviour found no effects**, so the associations are unlikely to reflect stable dyad-level tendencies.
 
 ::: {.figure-gallery}
-![Effects of social behavior on acoustic change and of acoustic dissimilarity on later social behavior (posterior medians and 95% credible intervals). Negative values for the acoustic responses indicate convergence.](output/figures/v06_effects_summary.png)
+![Effects of social behavior on acoustic change and of acoustic dissimilarity on later social behavior (posterior medians and 95% credible intervals). Negative values for the acoustic responses indicate convergence.](output/figures/v06_birdnet_effects_summary.png)
 :::
 
 ## Reproducibility

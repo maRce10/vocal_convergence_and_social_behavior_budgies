@@ -1,6 +1,6 @@
 ---
 title: Distangling the effects of social interactions and acoustic convergence
-subtitle: "Vocal convergence and social behavior in budgies (energy distance, aligned blocks)"
+subtitle: "Vocal convergence and social behavior in budgies (BirdNET energy distance, aligned blocks)"
 author: <a href="https://marce10.github.io/">Marcelo Araya-Salas</a>
 date: "`r Sys.Date()`"
 toc: true
@@ -114,7 +114,7 @@ sketchy::load_packages(packages = packages)
 
 ```{r compute energy distances and bootstrap SE}
 
-dist_file <- "./data/processed/energy_distances_bootstrap_min10calls.RDS"
+dist_file <- "./data/processed/energy_distances_birdnet_bootstrap_min10calls.RDS"
 
 if (!file.exists(dist_file)) {
 
@@ -334,7 +334,7 @@ dat <- do.call(rbind, lapply(split(dat, dat$pair), function(d) {
 }))
 rownames(dat) <- NULL
 
-write.csv(dat, "./data/processed/dyad_by_time_energy_aligned.csv", row.names = FALSE)
+write.csv(dat, "./data/processed/dyad_by_time_birdnet_aligned.csv", row.names = FALSE)
 
 # rows usable by each model
 n_models <- data.frame(
@@ -500,7 +500,7 @@ mod_m1 <- brm(
   chains = 4, cores = 4, iter = iterations, warmup = warmup,
   backend = "cmdstanr", threads = threading(8),
   control = list(adapt_delta = 0.99, max_treedepth = 15),
-  file = "./data/processed/fits/brms_v06_m1_energy",
+  file = "./data/processed/fits/brms_v06_m1_birdnet",
   file_refit = "on_change"
 )
 
@@ -514,7 +514,7 @@ mod_m1_null <- brm(
   chains = 4, cores = 4, iter = iterations, warmup = warmup,
   backend = "cmdstanr", threads = threading(8),
   control = list(adapt_delta = 0.99, max_treedepth = 15),
-  file = "./data/processed/fits/brms_v06_m1_null_energy",
+  file = "./data/processed/fits/brms_v06_m1_null_birdnet",
   file_refit = "on_change"
 )
 
@@ -540,7 +540,7 @@ loo_compare(loo_m1_null, loo_m1)
 mod_m1_prior <- update(
   mod_m1,
   sample_prior = "only",
-  file = "./data/processed/fits/brms_v06_m1_prioronly_energy",
+  file = "./data/processed/fits/brms_v06_m1_prioronly_birdnet",
   file_refit = "on_change"
 )
 
@@ -636,7 +636,7 @@ mod_m2 <- brm(
   chains = 4, cores = 4, iter = iterations, warmup = warmup,
   backend = "cmdstanr", threads = threading(8),
   control = list(adapt_delta = 0.99, max_treedepth = 15),
-  file = "./data/processed/fits/brms_v06_m2_energy",
+  file = "./data/processed/fits/brms_v06_m2_birdnet",
   file_refit = "on_change"
 )
 
@@ -648,7 +648,7 @@ mod_m2_null <- brm(
   chains = 4, cores = 4, iter = iterations, warmup = warmup,
   backend = "cmdstanr", threads = threading(8),
   control = list(adapt_delta = 0.99, max_treedepth = 15),
-  file = "./data/processed/fits/brms_v06_m2_null_energy",
+  file = "./data/processed/fits/brms_v06_m2_null_birdnet",
   file_refit = "on_change"
 )
 
@@ -752,7 +752,7 @@ mod_placebo <- brm(
   chains = 4, cores = 4, iter = iterations, warmup = warmup,
   backend = "cmdstanr", threads = threading(8),
   control = list(adapt_delta = 0.99, max_treedepth = 15),
-  file = "./data/processed/fits/brms_v06_placebo_energy",
+  file = "./data/processed/fits/brms_v06_placebo_birdnet",
   file_refit = "on_change"
 )
 
@@ -794,7 +794,7 @@ priors_m1_wide$prior[priors_m1_wide$class == "b"] <- "normal(0, 1)"
 mod_m1_wide <- update(
   mod_m1,
   prior = priors_m1_wide,
-  file = "./data/processed/fits/brms_v06_m1_wide_energy",
+  file = "./data/processed/fits/brms_v06_m1_wide_birdnet",
   file_refit = "on_change"
 )
 
@@ -804,7 +804,7 @@ priors_m2_wide$prior[priors_m2_wide$class == "b"] <- "normal(0, 1)"
 mod_m2_wide <- update(
   mod_m2,
   prior = priors_m2_wide,
-  file = "./data/processed/fits/brms_v06_m2_wide_energy",
+  file = "./data/processed/fits/brms_v06_m2_wide_birdnet",
   file_refit = "on_change"
 )
 
@@ -845,9 +845,9 @@ sens
 #| eval: false
 
 kfold_m1 <- kfold(mod_m1, group = "pair", chains = 1,
-                  file = "./data/processed/fits/brms_v06_m1_kfold_energy")
+                  file = "./data/processed/fits/brms_v06_m1_kfold_birdnet")
 kfold_m1_null <- kfold(mod_m1_null, group = "pair", chains = 1,
-                       file = "./data/processed/fits/brms_v06_m1_null_kfold_energy")
+                       file = "./data/processed/fits/brms_v06_m1_null_kfold_birdnet")
 
 loo_compare(kfold_m1_null, kfold_m1)
 ```
@@ -867,7 +867,7 @@ effects_tbl <- data.frame(
                         c_m2_close, c_m2_ago, c_m2_aff, c_pl_prox, c_pl_ago, c_pl_aff), support)
 )
 
-write.csv(effects_tbl, "./data/processed/effects_summary_v06_energy.csv", row.names = FALSE)
+write.csv(effects_tbl, "./data/processed/effects_summary_v06_birdnet.csv", row.names = FALSE)
 
 effects_tbl
 ```
@@ -896,7 +896,7 @@ effects_gg <- ggplot(effects_plot, aes(x = est, y = variable, color = support)) 
   theme(legend.position = "top", strip.background = element_blank(), strip.text = element_text(face = "bold"))
 
 dir.create("./output/figures", recursive = TRUE, showWarnings = FALSE)
-ggsave("./output/figures/v06_effects_summary.png", effects_gg, width = 8, height = 6, dpi = 300)
+ggsave("./output/figures/v06_birdnet_effects_summary.png", effects_gg, width = 8, height = 6, dpi = 300)
 
 effects_gg
 ```
@@ -909,7 +909,7 @@ effects_gg
 ::: {.alert .alert-success}
 # Takeaways {#takeaways .unnumbered .unlisted}
 
-Acoustic distance metric: **energy distance**, with social and acoustic blocks aligned by recording date
+Acoustic distance metric: **BirdNET energy distance** (2 s noise-padded clips, parallel-analysis PCs), with social and acoustic blocks aligned by recording date
 
 - **Social behavior during a period and acoustic change** (Model 1, n = `r nrow(dat_m1)` dyad-periods): proximity `r support(c_m1_prox)`, agonistic `r support(c_m1_ago)`, affiliative `r support(c_m1_aff)` (LOO vs null: `r l_m1$verdict`).
 - **Social -> later acoustic change** (Model 2): proximity `r support(c_m2_ac_prox)`, agonistic `r support(c_m2_ac_ago)`, affiliative `r support(c_m2_ac_aff)`.

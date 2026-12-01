@@ -26,7 +26,7 @@
 # latest analysis only
 !/scripts/
 /scripts/*
-!/scripts/stats_v06_energy.qmd
+!/scripts/stats_v06_birdnet.qmd
 !/scripts/qmd.css
 
 # rendered website (built and deployed by .github/workflows/publish.yml)

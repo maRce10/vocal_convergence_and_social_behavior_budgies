@@ -9,7 +9,7 @@ Statistical analysis of how social interactions (proximity, affiliative and agon
 
 The rendered analysis report, with code, results and figures, is available at **[marce10.github.io/vocal-convergence-social-behavior-budgies](https://marce10.github.io/vocal-convergence-social-behavior-budgies/)**:
 
-- [Statistical analysis](https://marce10.github.io/vocal-convergence-social-behavior-budgies/scripts/stats_v06_energy.html): energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, acoustic change and cross-lagged Bayesian models, and robustness checks
+- [Statistical analysis](https://marce10.github.io/vocal-convergence-social-behavior-budgies/scripts/stats_v06_birdnet.html): BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, acoustic change and cross-lagged Bayesian models, and robustness checks
 
 ## Repository structure
 
@@ -18,7 +18,7 @@ _quarto.yml, index.qmd, styles.css      Quarto website configuration (cached cod
 _figure-download.html                   Adds a download button below each figure
 .github/workflows/publish.yml           GitHub Actions workflow that builds the website and deploys it to GitHub Pages
 scripts/
-  stats_v06_energy.qmd                  Statistical analysis (latest version)
+  stats_v06_birdnet.qmd                 Statistical analysis (latest version, BirdNET acoustic distances)
   qmd.css                               Style sheet for the rendered report
 output/figures/                         Figures shown on the website
 ```

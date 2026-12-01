@@ -3,7 +3,7 @@ project:
   output-dir: _site
   render:
     - index.qmd
-    - scripts/stats_v06_energy.qmd
+    - scripts/stats_v06_birdnet.qmd
 
 execute:
   freeze: auto
@@ -19,7 +19,7 @@ website:
     left:
       - href: index.qmd
         text: Home
-      - href: scripts/stats_v06_energy.qmd
+      - href: scripts/stats_v06_birdnet.qmd
         text: Statistical analysis
     right:
       - icon: github

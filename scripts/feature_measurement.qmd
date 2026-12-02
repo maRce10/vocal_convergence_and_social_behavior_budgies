@@ -17,27 +17,31 @@ execute:
 ---
 
 ```{r setup}
-suppressMessages({
-  library(ggplot2)
-  library(dplyr)
-  library(knitr)
-})
-theme_set(theme_bw(base_size = 12))
+library(knitr)
 
 eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 ```
 
 # Overview
 
-Every call is turned into a set of numbers (its features). The features of each representation are reduced to the components kept by parallel analysis. The calls of each bird are then compared with the calls of its partner using energy distance, giving one acoustic distance per dyad per block. This page describes each step. The acoustic space and the choice of representation are in the [Acoustic space](acoustic_space_report.qmd) report, and the analysis that uses the distances is in the [Statistical analysis](stats_v06_birdnet.qmd).
+Every call is turned into a set of numbers (its features). The features of each representation are reduced to the components kept by parallel analysis. The calls of each bird are then compared with the calls of its partner using energy distance, giving one acoustic distance per dyad per block. This page shows the code for each step. The choice of representation is in the [Acoustic space](acoustic_space_report.qmd) report, and the analysis that uses the distances is in the [Statistical analysis](stats_v06_birdnet.qmd).
+
+The code below is shown as it is in the repository. The raw recordings are not in the repository, so the chunks that read them are displayed but not run here; the results they produce are summarised in the tables.
 
 # Recordings and call selection
 
-Calls were selected from the recordings with a selection table that holds the call waveforms, sampled at 19 kHz, 16-bit, with 0.1 s of margin before and after each call. Only calls from birds with at least 10 calls in a block were used for the distances.
+Calls were selected with an extended selection table, `data/raw/extended_selection_table.RDS`. Each row is one call, and the table carries the call waveforms (`tuneR` wave objects, sampled at 19 kHz, 16-bit) with 0.1 s of real background before and after each call.
+
+```{r selection-table}
+#| eval: false
+est <- readRDS("data/raw/extended_selection_table.RDS")
+est$bottom.freq <- 0.5
+est$top.freq <- 8
+```
 
 # The three feature sets
 
-All three feature sets are measured in the same frequency band, 0.5–8 kHz, so that the comparison is not driven by differences in the band they cover.
+All three feature sets are measured in the same frequency band, 0.5–8 kHz, with the same window (512 samples) and overlap (50%).
 
 | Feature set | Measured with | Features per call | Input | Band | Window / overlap |
 |---|---|---|---|---|---|
@@ -47,20 +51,96 @@ All three feature sets are measured in the same frequency band, 0.5–8 kHz, so 
 
 ## MFCC summaries
 
-The mel-frequency cepstral coefficients (MFCC) describe the shape of the spectrum. Each call has 25 coefficients, and each coefficient is summarised by seven statistics: minimum, maximum, median, mean, variance, skewness and kurtosis. This gives 175 features. Four more come from the first and second derivatives of the coefficients (the mean and variance of each), for 179 features in total.
+`mfcc_stats` computes 25 mel-frequency cepstral coefficients (MFCC) for each call and summarises each coefficient by seven statistics: minimum, maximum, median, mean, variance, skewness and kurtosis. This gives 175 features. Four more come from the first and second derivatives of the coefficients (the mean and variance of each), for 179 features in total.
+
+```{r mfcc-code}
+#| eval: false
+mfs <- mfcc_stats(X = est, parallel = 1, bp = c(0.5, 8))
+# defaults used by mfcc_stats: wl = 512, ovlp = 50, numcep = 25
+```
+
+The summaries were then saved as `mfcc_features.csv` (one row per call, with the call ID, group and block), which the Python steps below read.
 
 ## Spectral measures
 
-`spectro_analysis` from warbleR gives 27 measures per call, describing the duration, frequency (mean, median, quartiles, inter-quartile range, skewness, kurtosis, spectral entropy and flatness, dominant frequency and its range and slope), and time (quartiles, inter-quartile range, time entropy and the time of the peak).
+`spectro_analysis` from warbleR gives 27 measures per call: duration, frequency (mean, standard deviation, median, quartiles, inter-quartile range, skewness, kurtosis, spectral entropy, spectral flatness, dominant frequency and its range and slope, mean peak frequency), and time (median, quartiles, inter-quartile range, time entropy, the time of the peak, and the start and end of the dominant frequency).
+
+```{r spectral-code}
+#| eval: false
+library(warbleR)
+est <- readRDS("data/raw/extended_selection_table.RDS")
+sp <- spectro_analysis(X = est, bp = c(0.5, 8), wl = 512, ovlp = 50, parallel = 5, pb = FALSE)
+saveRDS(sp, "birdnet_work/spectro_analysis.RDS")
+```
 
 ## BirdNET embedding
 
-BirdNET is a neural network trained to recognise bird sounds. Its 1,024-dimensional embedding is the layer just before the classifier, so it describes the sound rather than a species label. Each call is measured from a 2 s clip built as follows:
+BirdNET is a neural network trained to recognise bird sounds. Its 1,024-dimensional embedding is the layer just before the classifier, so it describes the sound rather than a species label. The steps below are from `scripts/birdnet_pipeline/embed_birdnet_bp.py`.
 
-- **Real background.** The clip keeps the real recording before and after the call, up to 2 s in total.
-- **Noise fill.** Where the recording had too little margin, the clip is completed with background taken from the same recording. Random chunks of 20–100 ms are reversed, given random polarity and gain (0.8–1.2) and joined with 5 ms crossfades, so the filled background is not an exact copy of any stretch of the recording.
-- **Band-limiting.** The clip is filtered to 0.5–8 kHz with a fifth-order Butterworth band-pass filter, applied forwards and backwards so that it adds no delay.
-- **Embedding.** The clip is padded to the 3 s input BirdNET expects and embedded at 48 kHz.
+**1. Clip construction.** For each call, the real call is taken together with its real margins. The 2 s clip keeps those margins next to the call. Where the margins are too short, the clip is completed with background noise built from random chunks of the same recording. Each chunk is 20–100 ms, reversed or not, given random polarity and gain (0.8–1.2), and joined with 5 ms crossfades.
+
+```python
+def noise_fill(n_samples, segments, level):
+    """Random background of length n_samples built from random sub-chunks of real margins."""
+    out = np.zeros(n_samples, dtype=np.float32)
+    pos = 0
+    while pos < n_samples:
+        seg = segments[rng.integers(len(segments))]
+        if len(seg) < 64:
+            continue
+        L = int(rng.integers(int(0.02 * SR), int(0.1 * SR)))
+        L = min(L, len(seg))
+        a = int(rng.integers(0, len(seg) - L + 1))
+        chunk = seg[a:a + L].copy()
+        if rng.random() < 0.5:
+            chunk = chunk[::-1]
+        if rng.random() < 0.5:
+            chunk = -chunk
+        chunk = chunk * float(rng.uniform(0.8, 1.2))
+        take = min(L, n_samples - pos)
+        # short crossfade to avoid clicks
+        f = min(int(0.005 * SR), take // 4)
+        if f > 0 and pos > 0:
+            ramp = np.linspace(0, 1, f, dtype=np.float32)
+            chunk[:f] *= ramp
+            out[pos:pos + f] *= (1 - ramp)
+        out[pos:pos + take] += chunk[:take]
+        pos += take
+    return out * (level / (rms(out) + 1e-9))
+
+
+def build_clip(p):
+    core = p["core"]
+    real = np.concatenate([p["pre"], p["post"]])
+    level = rms(real) if len(real) else rms(core)
+    segs = pool[p["rec"]]
+    # 2 s clip: real margins adjacent to the call, background fill on both sides
+    body = np.concatenate([p["pre"], core, p["post"]])
+    fill = CLIP - len(body)
+    left = fill // 2
+    right = fill - left
+    clip = np.concatenate([noise_fill(left, segs, level), body, noise_fill(right, segs, level)])
+    # pad 2 s to 3 s with background fill (split across both sides)
+    extra = SIG_LEN - len(clip)
+    el = extra // 2
+    er = extra - el
+    return np.concatenate([noise_fill(el, segs, level), clip, noise_fill(er, segs, level)]).astype(np.float32)
+```
+
+**2. Band-limiting.** The clip is filtered to 0.5–8 kHz with a fifth-order Butterworth band-pass filter, applied forwards and backwards (`sosfiltfilt`) so that it adds no delay. The same band is used for the MFCC and spectral measures.
+
+```python
+SOS = butter(5, [500, 8000], btype="bandpass", fs=48000, output="sos")
+```
+
+**3. Embedding.** Clips are padded to the 3 s input BirdNET expects, filtered, and passed through the V2.4 FP32 model. The embedding is read from the layer before the classifier.
+
+```python
+batch = np.stack([sosfiltfilt(SOS, build_clip(parts[i])).astype(np.float32) for i in idx])
+it.set_tensor(in_idx, batch)
+it.invoke()
+emb[idx] = it.get_tensor(out_idx)[: len(idx)]   # 1,024 values per call
+```
 
 The noise fill matters because a clip padded with silence would describe the padding, not the call.
 
@@ -68,20 +148,38 @@ The noise fill matters because a clip padded with silence would describe the pad
 
 ## Reducing the features
 
-Each feature set is standardised and run through principal component analysis (PCA). The number of components is set by parallel analysis: the features are shuffled independently 20 times, and a component is kept while its eigenvalue is greater than the 95th percentile of the shuffled eigenvalues. This keeps components that carry more variance than chance, rather than a fixed share of variance.
+Each feature set is standardised and run through principal component analysis (PCA). The number of components is set by parallel analysis: the features are shuffled independently 20 times, and components are kept from the first one while its eigenvalue is greater than the 95th percentile of the shuffled eigenvalues. This keeps only components that carry more variance than chance. The R version is in `band_matched_r.R` (spectral and BirdNET features), and the Python version for BirdNET is in `pcs_bp.py`. The MFCC components come from an earlier Python run that used the same rule.
 
-```{r pc-table}
-kept <- eig %>%
-  group_by(space) %>%
-  summarise(
-    features = c(MFCC = 179, BirdNET = 1024, Spectral = 27)[space[1]],
-    PCs_kept = which.min(eigenvalue > threshold) - 1,
-    variance_kept = sum(share[seq_len(which.min(eigenvalue > threshold) - 1)])
-  )
-kable(kept, digits = 3, col.names = c("Feature set", "Features", "PCs kept", "Variance explained by kept PCs"))
+```{r parallel-analysis-code}
+#| eval: false
+N_PERM <- 20; PERC <- 0.95
+parallel_eig <- function(Xs) {
+  obs <- prcomp(Xs, center = FALSE, scale. = FALSE)$sdev^2
+  null <- matrix(0, N_PERM, length(obs))
+  for (r in seq_len(N_PERM)) {
+    null[r, ] <- prcomp(apply(Xs, 2, sample), center = FALSE, scale. = FALSE)$sdev^2
+  }
+  list(obs = obs, thr = apply(null, 2, quantile, probs = PERC))
+}
+pe <- parallel_eig(scale(X))
+keep <- cumprod(pe$obs > pe$thr)  # keep leading PCs until the first one that fails
+n_pcs <- sum(keep)
+Z <- prcomp(scale(X), center = FALSE, scale. = FALSE)$x[, seq_len(n_pcs), drop = FALSE]
 ```
 
-Parallel analysis keeps 119 components for BirdNET, 46 for MFCC and 7 for spectral measures. The kept components are the input to the distances below.
+The table below is built from the eigenvalues saved by these steps. Its PC counts come from the same cumulative rule.
+
+```{r pc-table}
+kept <- do.call(rbind, lapply(split(eig, eig$space), function(d) {
+  n_kept <- sum(cumprod(d$eigenvalue > d$threshold))
+  data.frame(
+    features = c(MFCC = 179, BirdNET = 1024, Spectral = 27)[d$space[1]],
+    PCs_kept = n_kept,
+    variance_kept = sum(d$share[seq_len(n_kept)])
+  )
+}))
+kable(kept, digits = 3, col.names = c("Feature set", "Features", "PCs kept", "Variance explained by kept PCs"))
+```
 
 ## Energy distance between two birds
 
@@ -89,13 +187,33 @@ For two birds *a* and *b*, with their calls represented as points in the kept co
 
 $$E_{ab} = 2\,\overline{D}_{ab} - \overline{D}_{aa} - \overline{D}_{bb}$$
 
-where $\overline{D}_{ab}$ is the mean distance between every call of *a* and every call of *b*, and $\overline{D}_{aa}$ and $\overline{D}_{bb}$ are the mean distances between pairs of calls within each bird (self-pairs excluded). The distance is zero when the two sets of calls are indistinguishable and grows as they differ in location or spread.
+where $\overline{D}_{ab}$ is the mean distance between every call of *a* and every call of *b*, and $\overline{D}_{aa}$ and $\overline{D}_{bb}$ are the mean distances between pairs of calls within each bird, with self-pairs excluded. The distance is zero when the two sets of calls are indistinguishable and grows as they differ in location or spread.
+
+The code is in `scripts/birdnet_pipeline/energy_birdnet_bp.py`. The within-bird terms divide by *n(n − 1)*, which excludes the zero self-distances on the diagonal.
+
+```python
+def energy_from_D(D, ia, ib):
+    na, nb = len(ia), len(ib)
+    within_a = D[np.ix_(ia, ia)].sum() / (na * (na - 1))
+    within_b = D[np.ix_(ib, ib)].sum() / (nb * (nb - 1))
+    return 2 * D[np.ix_(ia, ib)].mean() - within_a - within_b
+```
 
 Each dyad's distance is computed for each block, using only birds with at least 10 calls in that block. The distances were computed in Python with the same formula as the R version, and the two agree to numerical precision for the point estimates.
 
 ## Precision of the distances
 
-Each bird's calls were resampled with replacement 100 times, and the distance was recomputed for each resample. The standard deviation of these values is the bootstrap standard error, which is carried into the statistical model as the measurement error of each dyad's acoustic change. Distances based on few calls have large standard errors, so the model gives them less weight. Precision of the pairwise distances is shown in the [Repertoire distances](repertoire_distances_report.qmd) report.
+The bootstrap standard error of each dyad's distance comes from 100 resamples. In each resample, the calls of both birds are drawn with replacement, and the distance is recomputed. The standard deviation of the 100 values is the standard error.
+
+```python
+boot = np.array([
+    energy_from_D(D, rng.choice(ia, len(ia)), rng.choice(ib, len(ib)))
+    for _ in range(N_BOOT)            # N_BOOT = 100
+])
+energy_se = boot.std(ddof=1)
+```
+
+This standard error is carried into the statistical model as the measurement error of each dyad's acoustic change. Distances based on few calls have large standard errors, so the model gives them less weight. Precision of the pairwise distances is shown in the [Repertoire distances](repertoire_distances_report.qmd) report.
 
 # Summary
 

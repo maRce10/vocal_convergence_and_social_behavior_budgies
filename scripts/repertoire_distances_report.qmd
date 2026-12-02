@@ -11,40 +11,38 @@ format:
     css: qmd.css
     embed-resources: false
 execute:
-  echo: false
+  echo: true
   warning: false
   message: false
 ---
 
 ```{r setup}
-suppressMessages({
-  library(ggplot2)
-  library(dplyr)
-  library(tidyr)
-  library(viridisLite)
-})
-
-theme_set(theme_bw(base_size = 12))
+library(knitr)
+library(viridisLite)
 
 energy_birdnet <- readRDS("../data/processed/energy_distances_birdnet_bootstrap_min10calls.RDS")
 energy_mfcc <- readRDS("../data/processed/energy_distances_bootstrap_min10calls.RDS")
 dyads <- read.csv("../data/processed/dyad_by_time_birdnet_aligned.csv")
 
-# bird -> group and treatment (taken from the dyad table)
-bird_info <- dyads %>%
-  transmute(ID = indiv.1, group, treatment) %>%
-  distinct(ID, .keep_all = TRUE)
-bird_info <- bind_rows(bird_info, dyads %>% transmute(ID = indiv.2, group, treatment)) %>%
-  distinct(ID, .keep_all = TRUE)
+# bird -> group and treatment, taken from the dyad table
+bird_info <- rbind(
+  data.frame(indiv.1 = dyads$indiv.1, group.1 = dyads$group, treatment.1 = dyads$treatment),
+  data.frame(indiv.1 = dyads$indiv.2, group.1 = dyads$group, treatment.1 = dyads$treatment)
+)
+bird_info <- bird_info[!duplicated(bird_info$indiv.1), ]
 
 prep <- function(d, space) {
-  d %>%
-    left_join(bird_info %>% rename(indiv.1 = ID, group.1 = group, treatment.1 = treatment), by = "indiv.1") %>%
-    mutate(space = space, block = time, pair = paste(indiv.1, indiv.2, sep = "-"),
-           precision = energy / energy_se)
+  d <- merge(d, bird_info, by = "indiv.1", all.x = TRUE, sort = FALSE)
+  d$space <- space
+  d$block <- d$time
+  d$pair <- paste(d$indiv.1, d$indiv.2, sep = "-")
+  d$precision <- d$energy / d$energy_se
+  d$min_calls <- pmin(d$n.calls.1, d$n.calls.2)
+  d
 }
-both <- bind_rows(prep(energy_birdnet, "BirdNET"), prep(energy_mfcc, "MFCC"))
-bn <- filter(both, space == "BirdNET")
+bn_d <- prep(energy_birdnet, "BirdNET")
+mf_d <- prep(energy_mfcc, "MFCC")
+both <- rbind(bn_d, mf_d)
 ```
 
 # What is measured
@@ -62,40 +60,47 @@ Each distance has a bootstrap standard error from 100 resamples of each bird's c
 Two acoustic spaces are compared:
 
 - **BirdNET** (main): V2.4 embeddings of 2 s clips (call plus real background, padded with background noise), reduced to the principal components kept by parallel analysis.
-- **MFCC** (comparison): summary MFCC features reduced by the 90% variance rule used earlier.
+- **MFCC** (comparison): summary MFCC features, with the distances from the earlier MFCC pipeline.
 
 # Overview
 
 ```{r overview}
-overview <- both %>%
-  group_by(space) %>%
-  summarise(
-    pairs = n(),
-    birds = n_distinct(c(indiv.1, indiv.2)),
-    groups = n_distinct(group.1),
-    blocks = n_distinct(block),
-    median_distance = median(energy),
-    IQR = paste(round(quantile(energy, 0.25), 1), round(quantile(energy, 0.75), 1), sep = " to "),
-    median_SE = median(energy_se),
-    median_precision = median(precision)
+overview <- do.call(rbind, lapply(split(both, both$space), function(d) {
+  q <- quantile(d$energy, c(0.25, 0.75))
+  data.frame(
+    Space = d$space[1],
+    Pairs = nrow(d),
+    Birds = length(unique(c(d$indiv.1, d$indiv.2))),
+    Groups = length(unique(d$group.1)),
+    Blocks = length(unique(d$block)),
+    `Median distance` = median(d$energy),
+    `Interquartile range` = paste(round(q[1], 1), round(q[2], 1), sep = " to "),
+    `Median SE` = median(d$energy_se),
+    `Median distance / SE` = median(d$precision),
+    check.names = FALSE
   )
-knitr::kable(overview, digits = 2, col.names = c("Space", "Pairs", "Birds", "Groups", "Blocks",
-  "Median distance", "Interquartile range", "Median SE", "Median distance / SE"))
+}))
+kable(overview, digits = 2, row.names = FALSE)
 ```
 
 # Distance distributions
 
 ```{r distributions}
-#| fig-width: 8
+#| fig-width: 9
 #| fig-height: 4.5
-ggplot(both, aes(x = factor(block), y = energy, fill = treatment.1)) +
-  geom_boxplot(outlier.size = 0.8, position = position_dodge(0.8), width = 0.7) +
-  facet_wrap(~space, scales = "free_y") +
-  scale_fill_manual(values = c(Young = mako(10)[4], Old = mako(10)[7]), na.value = "grey70") +
-  labs(x = "Acoustic block", y = "Energy distance between birds", fill = "Treatment")
+op <- par(mfrow = c(1, 2), mar = c(7, 4, 2, 1))
+for (s in c("BirdNET", "MFCC")) {
+  d <- both[both$space == s, ]
+  parts <- split(d$energy, list(d$treatment.1, d$block))
+  cols <- ifelse(grepl("^Young", names(parts)), mako(10)[4],
+                 ifelse(grepl("^Old", names(parts)), mako(10)[7], "grey70"))
+  boxplot(parts, col = cols, las = 2, cex.axis = 0.7, outline = TRUE,
+          main = s, ylab = "Energy distance between birds", xlab = "Treatment . block")
+}
+par(op)
 ```
 
-BirdNET distances are about three times larger than MFCC distances (median 15.9 vs 5.2), because each space has its own scale. Compare the spaces by their rank order, not by absolute values.
+Young birds are shown in one colour and Old birds in the other. BirdNET distances are about three times larger than MFCC distances (median `r round(median(bn_d$energy), 1)` vs `r round(median(mf_d$energy), 1)`), because each space has its own scale. Compare the spaces by their rank order, not by absolute values.
 
 # Precision of each distance
 
@@ -104,22 +109,27 @@ Bootstrap SE depends on how many calls each bird has. A distance is informative 
 ```{r precision}
 #| fig-width: 8
 #| fig-height: 4.5
-both <- both %>% mutate(min_calls = pmin(n.calls.1, n.calls.2))
-ggplot(both, aes(x = min_calls, y = energy_se)) +
-  geom_point(alpha = 0.5, size = 1) +
-  scale_x_log10() +
-  facet_wrap(~space, scales = "free_y") +
-  labs(x = "Calls of the bird with fewer calls (log scale)", y = "Bootstrap SE of energy distance")
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+for (s in c("BirdNET", "MFCC")) {
+  d <- both[both$space == s, ]
+  plot(d$min_calls, d$energy_se, log = "x", pch = 16, cex = 0.7,
+       col = adjustcolor(mako(10)[4], 0.5), main = s,
+       xlab = "Calls of the bird with fewer calls (log scale)",
+       ylab = "Bootstrap SE of energy distance")
+}
+par(op)
 ```
 
 ```{r precision-summary}
-both %>%
-  group_by(space) %>%
-  summarise(
-    `pairs with distance > 2 SE` = mean(precision > 2),
-    `median calls (fewer)` = median(min_calls)
-  ) %>%
-  knitr::kable(digits = 2)
+precision_tab <- do.call(rbind, lapply(split(both, both$space), function(d) {
+  data.frame(
+    Space = d$space[1],
+    `Pairs with distance > 2 SE` = round(mean(d$precision > 2), 2),
+    `Median calls (fewer)` = median(d$min_calls),
+    check.names = FALSE
+  )
+}))
+kable(precision_tab, row.names = FALSE)
 ```
 
 # Pairwise repertoire matrices
@@ -129,18 +139,25 @@ Each block of each group gives one matrix of distances between its birds. The pa
 ```{r matrices}
 #| fig-width: 9
 #| fig-height: 7
-bn1 <- bn %>% filter(block == 1)
-mat <- bind_rows(
-  bn1 %>% transmute(group = group.1, row = indiv.1, col = indiv.2, value = energy),
-  bn1 %>% transmute(group = group.1, row = indiv.2, col = indiv.1, value = energy)
-)
-ggplot(mat, aes(x = col, y = row, fill = value)) +
-  geom_tile() +
-  facet_wrap(~group, scales = "free") +
-  scale_fill_viridis_c(option = "G", na.value = "white") +
-  labs(x = NULL, y = NULL, fill = "Energy\ndistance") +
-  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 7),
-        axis.text.y = element_text(size = 7))
+bn1 <- bn_d[bn_d$block == 1, ]
+groups <- sort(unique(bn1$group.1))
+op <- par(mfrow = c(ceiling(length(groups) / 3), 3), mar = c(4, 4, 2, 1))
+for (g in groups) {
+  d <- bn1[bn1$group.1 == g, ]
+  ids <- sort(unique(c(d$indiv.1, d$indiv.2)))
+  n <- length(ids)
+  m <- matrix(NA_real_, n, n, dimnames = list(ids, ids))
+  i1 <- match(d$indiv.1, ids)
+  i2 <- match(d$indiv.2, ids)
+  m[cbind(i1, i2)] <- d$energy
+  m[cbind(i2, i1)] <- d$energy
+  image(seq_len(n), seq_len(n), m, col = mako(50), axes = FALSE,
+        xlab = "", ylab = "", main = paste("Group", g))
+  axis(1, seq_len(n), ids, las = 2, cex.axis = 0.6)
+  axis(2, seq_len(n), ids, las = 1, cex.axis = 0.6)
+  box()
+}
+par(op)
 ```
 
 # Do the two spaces agree?
@@ -150,22 +167,22 @@ If the BirdNET and MFCC distances measure the same thing, pairs that differ a lo
 ```{r agreement}
 #| fig-width: 6
 #| fig-height: 5
-wide <- both %>%
-  select(space, pair, block, energy) %>%
-  pivot_wider(names_from = space, values_from = energy) %>%
-  filter(!is.na(BirdNET), !is.na(MFCC))
-rho <- cor(wide$BirdNET, wide$MFCC, method = "spearman")
-ggplot(wide, aes(x = MFCC, y = BirdNET)) +
-  geom_point(alpha = 0.6) +
-  geom_smooth(method = "lm", se = FALSE, colour = mako(10)[4]) +
-  labs(x = "MFCC energy distance", y = "BirdNET energy distance",
-       subtitle = paste0("Spearman rho = ", round(rho, 2), ", n = ", nrow(wide), " pairs"))
+wide <- merge(
+  bn_d[, c("pair", "block", "energy")],
+  mf_d[, c("pair", "block", "energy")],
+  by = c("pair", "block"), suffixes = c(".BirdNET", ".MFCC")
+)
+rho <- cor(wide$energy.BirdNET, wide$energy.MFCC, method = "spearman")
+plot(wide$energy.MFCC, wide$energy.BirdNET, pch = 16, col = adjustcolor(mako(10)[4], 0.6),
+     xlab = "MFCC energy distance", ylab = "BirdNET energy distance")
+abline(lm(energy.BirdNET ~ energy.MFCC, data = wide), col = mako(10)[6], lwd = 2)
+mtext(paste0("Spearman rho = ", round(rho, 2), ", n = ", nrow(wide), " pairs"), side = 3, line = 0.5, cex = 0.9)
 ```
 
-The two measures are correlated (Spearman rho = 0.70 across the 274 shared pairs), but not identically, so the choice of space changes which pairs look most different.
+The two measures are correlated (Spearman rho = `r round(rho, 2)` across the `r nrow(wide)` shared pairs), but not identically, so the choice of space changes which pairs look most different.
 
 # Summary
 
-- Pairwise energy distances are available for `r nrow(bn)` BirdNET pairs in `r n_distinct(bn$group.1)` groups across `r n_distinct(bn$block)` blocks.
-- Every pair is more than 2 bootstrap SEs away from zero in both spaces, so the pairwise comparisons are informative.
+- Pairwise energy distances are available for `r nrow(bn_d)` BirdNET pairs in `r length(unique(bn_d$group.1))` groups across `r length(unique(bn_d$block))` blocks.
+- `r sum(both$precision > 2)` of the `r nrow(both)` distances in both spaces are more than 2 bootstrap SEs from zero.
 - The two spaces give correlated but not identical distances, so the main analysis depends on the choice of acoustic representation.

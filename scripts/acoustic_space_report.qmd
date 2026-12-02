@@ -11,27 +11,27 @@ format:
     css: qmd.css
     embed-resources: false
 execute:
-  echo: false
+  echo: true
   warning: false
   message: false
 ---
 
 ```{r setup}
-suppressMessages({
-  library(ggplot2)
-  library(dplyr)
-  library(knitr)
-  library(viridisLite)
-})
-theme_set(theme_bw(base_size = 12))
+library(knitr)
+library(viridisLite)
 
 eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 umap_xy <- read.csv("../data/processed/acoustic_space/space_umap_coords.csv")
-k_res <- bind_rows(
-  read.csv("../data/processed/acoustic_space/umap_pa_results_k10.csv") %>% mutate(k = 10),
-  read.csv("../data/processed/acoustic_space/umap_pa_results_k15.csv") %>% mutate(k = 15),
-  read.csv("../data/processed/acoustic_space/umap_pa_results_k30.csv") %>% mutate(k = 30)
-)
+
+# scores for each neighbourhood size, one file per k
+read_k <- function(k) {
+  d <- read.csv(sprintf("../data/processed/acoustic_space/umap_pa_results_k%d.csv", k))
+  d$k <- k
+  d
+}
+k_res <- do.call(rbind, lapply(c(10, 15, 30), read_k))
+k_res$space <- sub(" PCA.*", "", k_res$space)
+
 checks <- read.csv("../data/processed/acoustic_space/checks_3_4_results.csv")
 ```
 
@@ -41,7 +41,7 @@ Which acoustic representation of the calls gives the clearest group structure? C
 
 # Methods
 
-**Features.** All three representations use the same frequency band, 0.5–8 kHz, so that they are compared on the same frequencies. MFCC: 179 standardised summary features per call (min, max, median, mean, variance, skewness and kurtosis of 25 coefficients, 175 features, plus the mean and variance of the first and second derivatives, 4 features), computed in the 0.5–8 kHz band with a 512-sample window and 50% overlap. BirdNET: the 1,024-dimensional embedding from the layer before the classifier of BirdNET V2.4, for 2 s clips (the call plus real background, padded with background noise where the recording had too little). The clips were band-limited to 0.5–8 kHz before embedding. Spectral analysis: 27 spectral and temporal measures per call from warbleR's `spectro_analysis`, in the same band, window and overlap as MFCC.
+**Features.** All three representations use the same frequency band, 0.5–8 kHz, so that they are compared on the same frequencies. MFCC: 179 standardised summary features per call (min, max, median, mean, variance, skewness and kurtosis of 25 coefficients, 175 features, plus the mean and variance of the first and second derivatives, 4 features), computed in the 0.5–8 kHz band with a 512-sample window and 50% overlap. BirdNET: the 1,024-dimensional embedding from the layer before the classifier of BirdNET V2.4, for 2 s clips (the call plus real background, padded with background noise where the recording had too little). The clips were band-limited to 0.5–8 kHz before embedding. Spectral analysis: 27 spectral and temporal measures per call from warbleR's `spectro_analysis`, in the same band, window and overlap as MFCC. The code for each feature set is on the [Feature measurement](feature_measurement.qmd) page.
 
 **Dimension reduction by parallel analysis.** Each feature set was standardised and run through PCA. To decide how many components to keep, the features were independently shuffled 20 times, PCA was run on each shuffled set, and the eigenvalues of the real data were compared with the 95th percentile of the shuffled eigenvalues. Components are kept from the first one until the first that does not exceed its threshold. This keeps only components that carry more variance than chance.
 
@@ -56,25 +56,32 @@ Which acoustic representation of the calls gives the clearest group structure? C
 ```{r eigen-plot}
 #| fig-width: 9
 #| fig-height: 4.5
-ggplot(eig, aes(x = PC, y = eigenvalue)) +
-  geom_line(colour = mako(10)[4]) +
-  geom_point(colour = mako(10)[4], size = 1) +
-  geom_line(aes(y = threshold), linetype = "dashed", colour = "grey40") +
-  facet_wrap(~space, scales = "free_x") +
-  scale_y_log10() +
-  labs(x = "Principal component", y = "Eigenvalue (log scale)",
-       caption = "Solid: observed; dashed: 95th percentile of shuffled data. Components are kept up to where the solid line falls below the dashed line.")
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+for (s in c("MFCC", "BirdNET", "Spectral")) {
+  d <- eig[eig$space == s, ]
+  plot(d$PC, d$eigenvalue, type = "b", log = "y", pch = 16, cex = 0.6,
+       col = mako(10)[4], main = s,
+       xlab = "Principal component", ylab = "Eigenvalue (log scale)")
+  lines(d$PC, d$threshold, lty = 2, col = "grey40")
+}
+par(op)
 ```
 
+Solid: observed; dashed: 95th percentile of shuffled data. Components are kept up to where the solid line falls below the dashed line.
+
 ```{r pc-table}
-kept <- eig %>%
-  group_by(space) %>%
-  summarise(
-    features = c(MFCC = 179, BirdNET = 1024, Spectral = 27)[space[1]],
-    PCs_kept = { ok <- eigenvalue > threshold; which.min(ok) - 1 },
-    variance_kept = sum(share[1:which.min(eigenvalue > threshold) - 1])
+features <- c(MFCC = 179, BirdNET = 1024, Spectral = 27)
+kept <- do.call(rbind, lapply(split(eig, eig$space), function(d) {
+  n_kept <- sum(cumprod(d$eigenvalue > d$threshold))
+  data.frame(
+    Space = d$space[1],
+    Features = features[[d$space[1]]],
+    `PCs kept` = n_kept,
+    `Variance explained by kept PCs` = sum(d$share[seq_len(n_kept)]),
+    check.names = FALSE
   )
-kable(kept, digits = 3, col.names = c("Space", "Features", "PCs kept", "Variance explained by kept PCs"))
+}))
+kable(kept, digits = 3, row.names = FALSE)
 ```
 
 # Projections
@@ -82,13 +89,15 @@ kable(kept, digits = 3, col.names = c("Space", "Features", "PCs kept", "Variance
 ```{r umap-plot}
 #| fig-width: 9
 #| fig-height: 4.5
-ggplot(umap_xy, aes(x = UMAP1, y = UMAP2, colour = factor(group))) +
-  geom_point(size = 0.3, alpha = 0.4) +
-  facet_wrap(~space, scales = "free") +
-  scale_colour_viridis_d(option = "G") +
-  labs(colour = "Group") +
-  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1), ncol = 2)) +
-  theme(legend.position = "right")
+op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+for (s in c("MFCC", "BirdNET", "Spectral")) {
+  d <- umap_xy[umap_xy$space == s, ]
+  g <- as.integer(factor(d$group))
+  plot(d$UMAP1, d$UMAP2, pch = 16, cex = 0.3,
+       col = adjustcolor(mako(max(g))[g], 0.4), main = s,
+       xlab = "UMAP1", ylab = "UMAP2")
+}
+par(op)
 ```
 
 Colours show the group of each bird. Males have many call types, so calls from one bird are not expected to form a single tight cluster, and clusters are not expected to match birds exactly.
@@ -98,31 +107,37 @@ Colours show the group of each bird. Males have many call types, so calls from o
 ## Scores across neighbourhood sizes
 
 ```{r k-table}
-k_res %>%
-  mutate(space = sub(" PCA.*", "", space)) %>%
-  select(k, space, modularity, communities, silhouette) %>%
-  arrange(k, space) %>%
-  kable(digits = 3, col.names = c("k", "Space", "Modularity", "Communities", "Silhouette"))
+k_tab <- k_res[order(k_res$k, k_res$space), c("k", "space", "modularity", "communities", "silhouette")]
+kable(k_tab, digits = 3, row.names = FALSE,
+      col.names = c("k", "Space", "Modularity", "Communities", "Silhouette"))
 ```
 
 ```{r k-plot}
 #| fig-width: 8
 #| fig-height: 4
-ggplot(k_res %>% mutate(space = sub(" PCA.*", "", space)),
-       aes(x = factor(k), y = silhouette, fill = space)) +
-  geom_col(position = position_dodge(0.7), width = 0.6) +
-  scale_fill_viridis_d(option = "G") +
-  labs(x = "Neighbours (k)", y = "Silhouette width", fill = "Space")
+sp_names <- c("MFCC", "BirdNET", "Spectral")
+ks <- c(10, 15, 30)
+sil <- sapply(ks, function(k) {
+  sapply(sp_names, function(s) k_res$silhouette[k_res$k == k & k_res$space == s])
+})
+barplot(sil, beside = TRUE, col = mako(4)[2:4], names.arg = paste("k =", ks),
+        ylab = "Silhouette width", xlab = "Neighbours (k)", ylim = c(0, 0.7))
+legend("topright", legend = sp_names, fill = mako(4)[2:4], bty = "n")
 ```
 
 ## Real data against shuffled data
 
 ```{r null-table}
-checks %>%
-  transmute(Space = space, Representation = representation,
-            `Modularity (real)` = Q_real, `Modularity (shuffled)` = Q_null,
-            `Silhouette (real)` = sil_real, `Silhouette (shuffled)` = sil_null) %>%
-  kable(digits = 3)
+null_tab <- data.frame(
+  Space = checks$space,
+  Representation = checks$representation,
+  `Modularity (real)` = checks$Q_real,
+  `Modularity (shuffled)` = checks$Q_null,
+  `Silhouette (real)` = checks$sil_real,
+  `Silhouette (shuffled)` = checks$sil_null,
+  check.names = FALSE
+)
+kable(null_tab, digits = 3, row.names = FALSE)
 ```
 
 The modularity of the two-dimensional projections is close to its ceiling for all three spaces, even for shuffled data, so modularity barely separates them after UMAP. Silhouette width is more informative. After UMAP, BirdNET (0.59) and MFCC (0.47) are well above their shuffled values (about 0.27 and 0.26), with BirdNET higher. Spectral features reach 0.30, against 0.26 for shuffled data, so they show little grouping beyond what UMAP produces from random data. Before UMAP, MFCC (0.05) and BirdNET (0.07) are above their shuffled values (0.02 and 0.03). For spectral features the silhouette before UMAP (0.05) is lower than its shuffled value (0.07), so their PC-level structure is no clearer than chance.

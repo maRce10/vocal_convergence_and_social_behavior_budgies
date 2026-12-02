@@ -45,6 +45,14 @@ mf_d <- prep(energy_mfcc, "MFCC")
 both <- rbind(bn_d, mf_d)
 ```
 
+::: {.alert .alert-info}
+# Purpose {.unnumbered .unlisted}
+
+- Show how different the call repertoires of birds are, pair by pair, in the BirdNET space (the one used in the analysis) and in the MFCC space
+- Check how precise each energy distance is, from its bootstrap standard error
+- Check whether the two spaces agree on which pairs differ most
+:::
+
 # What is measured
 
 Each bird's repertoire is the set of its calls. For every pair of birds in the same group and acoustic block, the **energy distance** compares the two sets of calls in principal-component space:

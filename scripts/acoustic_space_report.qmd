@@ -19,21 +19,16 @@ execute:
 ```{r setup}
 library(knitr)
 library(viridisLite)
-
-eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
-umap_xy <- read.csv("../data/processed/acoustic_space/space_umap_coords.csv")
-
-# scores for each neighbourhood size, one file per k
-read_k <- function(k) {
-  d <- read.csv(sprintf("../data/processed/acoustic_space/umap_pa_results_k%d.csv", k))
-  d$k <- k
-  d
-}
-k_res <- do.call(rbind, lapply(c(10, 15, 30), read_k))
-k_res$space <- sub(" PCA.*", "", k_res$space)
-
-checks <- read.csv("../data/processed/acoustic_space/checks_3_4_results.csv")
 ```
+
+::: {.alert .alert-info}
+# Purpose {.unnumbered .unlisted}
+
+- Decide which acoustic representation of the calls gives the clearest group structure: summary MFCC features, BirdNET V2.4 embeddings, or spectral measures
+- Reduce each feature set with parallel analysis, project it with UMAP, and score the groups by modularity and silhouette width
+- Compare every score with shuffled data as the reference
+- The result is the basis for using BirdNET in the [statistical analysis](stats_v06_birdnet.qmd)
+:::
 
 # Question
 
@@ -56,6 +51,7 @@ Which acoustic representation of the calls gives the clearest group structure? C
 ```{r eigen-plot}
 #| fig-width: 9
 #| fig-height: 4.5
+eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
 for (s in c("MFCC", "BirdNET", "Spectral")) {
   d <- eig[eig$space == s, ]
@@ -70,6 +66,7 @@ par(op)
 Solid: observed; dashed: 95th percentile of shuffled data. Components are kept up to where the solid line falls below the dashed line.
 
 ```{r pc-table}
+eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 features <- c(MFCC = 179, BirdNET = 1024, Spectral = 27)
 kept <- do.call(rbind, lapply(split(eig, eig$space), function(d) {
   n_kept <- sum(cumprod(d$eigenvalue > d$threshold))
@@ -89,6 +86,7 @@ kable(kept, digits = 3, row.names = FALSE)
 ```{r umap-plot}
 #| fig-width: 9
 #| fig-height: 4.5
+umap_xy <- read.csv("../data/processed/acoustic_space/space_umap_coords.csv")
 op <- par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
 for (s in c("MFCC", "BirdNET", "Spectral")) {
   d <- umap_xy[umap_xy$space == s, ]
@@ -107,7 +105,16 @@ Colours show the group of each bird. Males have many call types, so calls from o
 ## Scores across neighbourhood sizes
 
 ```{r k-table}
-k_tab <- k_res[order(k_res$k, k_res$space), c("k", "space", "modularity", "communities", "silhouette")]
+# scores for each neighbourhood size, one file per k
+read_k <- function(k) {
+  d <- read.csv(sprintf("../data/processed/acoustic_space/umap_pa_results_k%d.csv", k))
+  d$k <- k
+  d
+}
+k_res <- do.call(rbind, lapply(c(10, 15, 30), read_k))
+k_res$space <- sub(" PCA.*", "", k_res$space)
+
+k_tab <-k_res[order(k_res$k, k_res$space), c("k", "space", "modularity", "communities", "silhouette")]
 kable(k_tab, digits = 3, row.names = FALSE,
       col.names = c("k", "Space", "Modularity", "Communities", "Silhouette"))
 ```
@@ -128,6 +135,7 @@ legend("topright", legend = sp_names, fill = mako(4)[2:4], bty = "n")
 ## Real data against shuffled data
 
 ```{r null-table}
+checks <- read.csv("../data/processed/acoustic_space/checks_3_4_results.csv")
 null_tab <- data.frame(
   Space = checks$space,
   Representation = checks$representation,

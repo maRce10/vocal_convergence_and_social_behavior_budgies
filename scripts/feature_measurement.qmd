@@ -18,9 +18,15 @@ execute:
 
 ```{r setup}
 library(knitr)
-
-eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 ```
+
+::: {.alert .alert-info}
+# Purpose {.unnumbered .unlisted}
+
+- Document how each call is measured: MFCC summaries, spectral measures and BirdNET embeddings, all in the same 0.5–8 kHz band
+- Show how the features are reduced to principal components by parallel analysis
+- Show how the energy distance between two birds and its bootstrap standard error are computed, so the analysis can be reproduced
+:::
 
 # Overview
 
@@ -189,6 +195,7 @@ Z <- prcomp(scale(X), center = FALSE, scale. = FALSE)$x[, seq_len(n_pcs), drop =
 The table below is built from the eigenvalues saved by these steps. Its PC counts come from the same cumulative rule.
 
 ```{r pc-table}
+eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 kept <- do.call(rbind, lapply(split(eig, eig$space), function(d) {
   n_kept <- sum(cumprod(d$eigenvalue > d$threshold))
   data.frame(

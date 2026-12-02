@@ -108,7 +108,7 @@ sketchy::load_packages(packages = packages)
 
 ## Acoustic distances with measurement error
 
-- Use the PCA on MFCC descriptors from `choosing_vocal_convergence_metric.qmd` (PCs explaining 90% of variance), keeping individual/blocks with at least 10 calls. Unlike previous versions, **acoustic block 1 is kept** as the baseline, and the minimum is lowered from 25 to **10 calls**: the bootstrap SE below down-weights imprecise distances, so birds with 10 to 24 calls can contribute instead of being discarded (below 10 calls the energy distance itself becomes unreliable)
+- Use the principal components of the BirdNET embeddings that parallel analysis keeps (see [Feature measurement](feature_measurement.qmd)), keeping individual/blocks with at least 10 calls. Unlike previous versions, **acoustic block 1 is kept** as the baseline, and the minimum is lowered from 25 to **10 calls**: the bootstrap SE below down-weights imprecise distances, so birds with 10 to 24 calls can contribute instead of being discarded (below 10 calls the energy distance itself becomes unreliable)
 - For each pair of birds from the same group recorded in the same block, compute the **energy distance** $2E\|X - Y\| - E\|X - X'\| - E\|Y - Y'\|$ from call-to-call Euclidean distances in PC space: the mean distance between the calls of the two birds minus each bird's own within-bird call variability (within-bird terms exclude self-pairs, U-statistic). It is 0 only when both birds' call distributions are identical
 - Its precision depends on how many calls each bird has (10 to > 1,000), so a **bootstrap standard error** is estimated by resampling each bird's calls (100 replicates)
 
@@ -116,68 +116,9 @@ sketchy::load_packages(packages = packages)
 
 dist_file <- "./data/processed/energy_distances_birdnet_bootstrap_min10calls.RDS"
 
-if (!file.exists(dist_file)) {
-
-  set.seed(123)
-  n_boot <- 100
-
-  pca_dat <- readRDS("./data/processed/pca_dat.RDS")
-  pcs <- grep("^PC", names(pca_dat), value = TRUE)
-
-  pca_dat$id_block <- paste(pca_dat$ID, pca_dat$record.block, sep = "_")
-
-  # keep individual/blocks with at least 10 calls (all blocks, including block 1)
-  call_counts <- table(pca_dat$id_block)
-  pca_dat <- pca_dat[pca_dat$id_block %in% names(call_counts)[call_counts >= 10], ]
-
-  # energy distance from a call-to-call distance matrix, given the row indices of each bird
-  # (within-bird terms exclude self-pairs: U-statistic)
-  energy_from_D <- function(D, ia, ib) {
-    2 * mean(D[ia, ib]) -
-      sum(D[ia, ia]) / (length(ia) * (length(ia) - 1)) -
-      sum(D[ib, ib]) / (length(ib) * (length(ib) - 1))
-  }
-
-  grp_blk <- unique(pca_dat[, c("record.group", "record.block")])
-
-  out <- pblapply(seq_len(nrow(grp_blk)), function(i) {
-    Y <- pca_dat[pca_dat$record.group == grp_blk$record.group[i] &
-                   pca_dat$record.block == grp_blk$record.block[i], ]
-
-    ids <- sort(unique(Y$ID))
-    if (length(ids) < 2) return(NULL)
-
-    # all call-to-call distances in this group/block
-    D <- as.matrix(dist(as.matrix(Y[, pcs])))
-    rows <- lapply(ids, function(id) which(Y$ID == id))
-    names(rows) <- ids
-
-    pairs <- t(combn(ids, 2))
-
-    do.call(rbind, lapply(seq_len(nrow(pairs)), function(j) {
-      ia <- rows[[pairs[j, 1]]]
-      ib <- rows[[pairs[j, 2]]]
-
-      boot <- replicate(n_boot, energy_from_D(D, sample(ia, replace = TRUE), sample(ib, replace = TRUE)))
-
-      data.frame(
-        indiv.1 = pairs[j, 1],
-        indiv.2 = pairs[j, 2],
-        time = grp_blk$record.block[i],
-        n.calls.1 = length(ia),
-        n.calls.2 = length(ib),
-        energy = energy_from_D(D, ia, ib),
-        energy_se = sd(boot)
-      )
-    }))
-  })
-
-  energy_dists <- do.call(rbind, out)
-  rownames(energy_dists) <- NULL
-
-  saveRDS(energy_dists, dist_file)
-}
-
+# Distances and bootstrap SEs are computed by scripts/birdnet_pipeline/energy_birdnet_bp.py
+# (energy distance on the BirdNET principal components kept by parallel analysis, 100 bootstrap
+# resamples per bird). The saved output is read here, so the computation is not repeated.
 energy_dists <- readRDS(dist_file)
 
 # dyads per acoustic block

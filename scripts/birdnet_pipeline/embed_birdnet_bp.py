@@ -1,4 +1,17 @@
-"""BirdNET V2.4 embeddings with background-noise padding instead of zeros.
+"""Setup before running this script (BirdNET embeddings, band-limited to 0.5-8 kHz).
+
+Python environment: TensorFlow needs numpy below 2, so use a separate environment:
+    python3 -m venv venv_tf
+    ./venv_tf/bin/pip install "numpy<2" "tensorflow==2.15.1" pandas scipy
+Model: clone BirdNET-Analyzer next to the project (or set BIRDNET_MODEL to the V2.4 FP32 .tflite).
+Inputs: run export_calls.R first (writes calls_int16.bin and calls_meta2.csv to BIRDNET_WORK).
+Run from the project root:  ./venv_tf/bin/python scripts/birdnet_pipeline/embed_birdnet_bp.py
+
+The UMAP and PCA steps (pcs_bp.py, energy_birdnet_bp.py) need a separate environment with
+numpy, pandas, scikit-learn, networkx and umap-learn (keep it apart from the TensorFlow one).
+
+Original description:
+BirdNET V2.4 embeddings with background-noise padding instead of zeros.
 
 Each call in the extended selection table keeps 0.1 s of real background before and after
 the selection (wave object = pre-margin + call + post-margin). For each call we:

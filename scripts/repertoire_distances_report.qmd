@@ -21,6 +21,7 @@ suppressMessages({
   library(ggplot2)
   library(dplyr)
   library(tidyr)
+  library(viridisLite)
 })
 
 theme_set(theme_bw(base_size = 12))
@@ -90,7 +91,7 @@ knitr::kable(overview, digits = 2, col.names = c("Space", "Pairs", "Birds", "Gro
 ggplot(both, aes(x = factor(block), y = energy, fill = treatment.1)) +
   geom_boxplot(outlier.size = 0.8, position = position_dodge(0.8), width = 0.7) +
   facet_wrap(~space, scales = "free_y") +
-  scale_fill_manual(values = c(Young = "#408AB4", Old = "#E0A030"), na.value = "grey70") +
+  scale_fill_manual(values = c(Young = mako(10)[4], Old = mako(10)[7]), na.value = "grey70") +
   labs(x = "Acoustic block", y = "Energy distance between birds", fill = "Treatment")
 ```
 
@@ -136,7 +137,7 @@ mat <- bind_rows(
 ggplot(mat, aes(x = col, y = row, fill = value)) +
   geom_tile() +
   facet_wrap(~group, scales = "free") +
-  scale_fill_viridis_c(option = "C", na.value = "white") +
+  scale_fill_viridis_c(option = "G", na.value = "white") +
   labs(x = NULL, y = NULL, fill = "Energy\ndistance") +
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 7),
         axis.text.y = element_text(size = 7))
@@ -156,7 +157,7 @@ wide <- both %>%
 rho <- cor(wide$BirdNET, wide$MFCC, method = "spearman")
 ggplot(wide, aes(x = MFCC, y = BirdNET)) +
   geom_point(alpha = 0.6) +
-  geom_smooth(method = "lm", se = FALSE, colour = "#408AB4") +
+  geom_smooth(method = "lm", se = FALSE, colour = mako(10)[4]) +
   labs(x = "MFCC energy distance", y = "BirdNET energy distance",
        subtitle = paste0("Spearman rho = ", round(rho, 2), ", n = ", nrow(wide), " pairs"))
 ```

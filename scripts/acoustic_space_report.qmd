@@ -21,6 +21,7 @@ suppressMessages({
   library(ggplot2)
   library(dplyr)
   library(knitr)
+  library(viridisLite)
 })
 theme_set(theme_bw(base_size = 12))
 
@@ -56,8 +57,8 @@ Which acoustic representation of the calls gives the clearest group structure? C
 #| fig-width: 9
 #| fig-height: 4.5
 ggplot(eig, aes(x = PC, y = eigenvalue)) +
-  geom_line(colour = "#408AB4") +
-  geom_point(colour = "#408AB4", size = 1) +
+  geom_line(colour = mako(10)[4]) +
+  geom_point(colour = mako(10)[4], size = 1) +
   geom_line(aes(y = threshold), linetype = "dashed", colour = "grey40") +
   facet_wrap(~space, scales = "free_x") +
   scale_y_log10() +
@@ -84,6 +85,7 @@ kable(kept, digits = 3, col.names = c("Space", "Features", "PCs kept", "Variance
 ggplot(umap_xy, aes(x = UMAP1, y = UMAP2, colour = factor(group))) +
   geom_point(size = 0.3, alpha = 0.4) +
   facet_wrap(~space, scales = "free") +
+  scale_colour_viridis_d(option = "G") +
   labs(colour = "Group") +
   guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1), ncol = 2)) +
   theme(legend.position = "right")
@@ -109,6 +111,7 @@ k_res %>%
 ggplot(k_res %>% mutate(space = sub(" PCA.*", "", space)),
        aes(x = factor(k), y = silhouette, fill = space)) +
   geom_col(position = position_dodge(0.7), width = 0.6) +
+  scale_fill_viridis_d(option = "G") +
   labs(x = "Neighbours (k)", y = "Silhouette width", fill = "Space")
 ```
 

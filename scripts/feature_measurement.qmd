@@ -166,7 +166,7 @@ emb[idx] = it.get_tensor(out_idx)[: len(idx)]   # 1,024 values per call
 
 The noise fill matters because a clip padded with silence would describe the padding, not the call.
 
-# From features to a distance per pair of birds
+# Measuring per-pair distances for each feature set
 
 ## Reducing the features
 

@@ -11,7 +11,7 @@ format:
     css: qmd.css
     embed-resources: false
 execute:
-  echo: false
+  echo: true
   warning: false
   message: false
 ---

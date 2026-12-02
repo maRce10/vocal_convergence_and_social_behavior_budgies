@@ -26,13 +26,14 @@ eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
 
 Every call is turned into a set of numbers (its features). The features of each representation are reduced to the components kept by parallel analysis. The calls of each bird are then compared with the calls of its partner using energy distance, giving one acoustic distance per dyad per block. This page shows the code for each step. The choice of representation is in the [Acoustic space](acoustic_space_report.qmd) report, and the analysis that uses the distances is in the [Statistical analysis](stats_v06_birdnet.qmd).
 
-The R code below runs as it is written when the extended selection table (`data/raw/extended_selection_table.RDS`) is in place. That file is not in the repository, so the page builds only on a machine that has it. The Python steps are shown as the code in `scripts/birdnet_pipeline/`, which is run separately (see the setup notes in that folder).
+The two slow steps, the MFCC and spectral measurements, are shown as code and not run when the page is built. Their saved outputs (`data/processed/mfccs.RDS` and `birdnet_work/spectro_analysis.RDS`) are read in the blocks that follow. The other R blocks run during the build. The Python steps are shown as the code in `scripts/birdnet_pipeline/`, which is run separately (see the setup notes in that folder).
 
 # Recordings and call selection
 
 Calls were selected with an extended selection table, `data/raw/extended_selection_table.RDS`. Each row is one call, and the table carries the call waveforms (`tuneR` wave objects, sampled at 19 kHz, 16-bit) with 0.1 s of real background before and after each call.
 
 ```{r selection-table}
+#| eval: false
 est <- readRDS("../data/raw/extended_selection_table.RDS")
 est$bottom.freq <- 0.5
 est$top.freq <- 8
@@ -52,13 +53,19 @@ All three feature sets are measured in the same frequency band, 0.5–8 kHz, wit
 
 `mfcc_stats` computes 25 mel-frequency cepstral coefficients (MFCC) for each call and summarises each coefficient by seven statistics: minimum, maximum, median, mean, variance, skewness and kurtosis. This gives 175 features. Four more come from the first and second derivatives of the coefficients (the mean and variance of each), for 179 features in total.
 
-The call is shown but not run when the page is built, because `mfcc_stats` takes a long time on one core for all the calls. Run it once with the selection table to reproduce the MFCC summaries.
+The call is slow (one core, all calls), so it is not run when the page is built. Its output is saved as `data/processed/mfccs.RDS`, and the next block reads that file.
 
 ```{r mfcc-code}
 #| eval: false
 library(warbleR)
 mfs <- mfcc_stats(X = est, parallel = 1, bp = c(0.5, 8))
+saveRDS(mfs, "../data/processed/mfccs.RDS")
 # defaults used by mfcc_stats: wl = 512, ovlp = 50, numcep = 25
+```
+
+```{r mfcc-load}
+mfs <- readRDS("../data/processed/mfccs.RDS")
+c(calls = nrow(mfs), mfcc_features = sum(grepl("\\.cc", names(mfs))))
 ```
 
 The summaries were then saved as `mfcc_features.csv` (one row per call, with the call ID, group and block), which the Python steps below read.
@@ -67,11 +74,19 @@ The summaries were then saved as `mfcc_features.csv` (one row per call, with the
 
 `spectro_analysis` from warbleR gives 27 measures per call: duration, frequency (mean, standard deviation, median, quartiles, inter-quartile range, skewness, kurtosis, spectral entropy, spectral flatness, dominant frequency and its range and slope, mean peak frequency), and time (median, quartiles, inter-quartile range, time entropy, the time of the peak, and the start and end of the dominant frequency).
 
+The spectral call is also slow (all calls, parallel), so it is not run when the page is built. Its output is saved as `birdnet_work/spectro_analysis.RDS`, and the next block reads that file.
+
 ```{r spectral-code}
+#| eval: false
 library(warbleR)
 dir.create("../birdnet_work", showWarnings = FALSE)
 sp <- spectro_analysis(X = est, bp = c(0.5, 8), wl = 512, ovlp = 50, parallel = 5, pb = FALSE)
 saveRDS(sp, "../birdnet_work/spectro_analysis.RDS")
+```
+
+```{r spectral-load}
+sp <- readRDS("../birdnet_work/spectro_analysis.RDS")
+c(calls = nrow(sp), spectral_features = sum(sapply(sp, is.numeric)) - 1)
 ```
 
 ## BirdNET embedding

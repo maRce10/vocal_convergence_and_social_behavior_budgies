@@ -1,6 +1,6 @@
 ---
 title: "Acoustic space of budgerigar calls"
-subtitle: "PCA by parallel analysis, UMAP projections, and modularity and silhouette of BirdNET and MFCC spaces"
+subtitle: "PCA by parallel analysis, UMAP projections, and modularity and silhouette of MFCC, BirdNET and spectral spaces"
 author: "Marcelo Araya-Salas"
 date: today
 format:
@@ -36,11 +36,11 @@ checks <- read.csv("../data/processed/acoustic_space/checks_3_4_results.csv")
 
 # Question
 
-Which acoustic representation of the calls gives the clearest group structure? Candidate representations are summary MFCC features and BirdNET V2.4 embeddings. A representation is considered better when its calls form more distinct groups in a nearest-neighbour graph (higher modularity and silhouette width), and when that structure is stronger than in shuffled data.
+Which acoustic representation of the calls gives the clearest group structure? Candidate representations are summary MFCC features, BirdNET V2.4 embeddings, and spectral measures from warbleR. A representation is considered better when its calls form more distinct groups in a nearest-neighbour graph (higher modularity and silhouette width), and when that structure is stronger than in shuffled data.
 
 # Methods
 
-**Features.** MFCC: 179 standardised summary features per call (min, max, median, mean, variance, skewness and kurtosis of 25 coefficients). BirdNET: the 1,024-dimensional embedding from the layer before the classifier of BirdNET V2.4, for 2 s clips (the call plus real background, padded with background noise where the recording had too little).
+**Features.** All three representations use the same frequency band, 0.5–8 kHz, so that they are compared on the same frequencies. MFCC: 179 standardised summary features per call (min, max, median, mean, variance, skewness and kurtosis of 25 coefficients), computed in the 0.5–8 kHz band with a 512-sample window and 50% overlap. BirdNET: the 1,024-dimensional embedding from the layer before the classifier of BirdNET V2.4, for 2 s clips (the call plus real background, padded with background noise where the recording had too little). The clips were band-limited to 0.5–8 kHz before embedding. Spectral analysis: 27 spectral and temporal measures per call from warbleR's `spectro_analysis`, in the same band, window and overlap as MFCC.
 
 **Dimension reduction by parallel analysis.** Each feature set was standardised and run through PCA. To decide how many components to keep, the features were independently shuffled 20 times, PCA was run on each shuffled set, and the eigenvalues of the real data were compared with the 95th percentile of the shuffled eigenvalues. Components are kept from the first one until the first that does not exceed its threshold. This keeps only components that carry more variance than chance.
 
@@ -69,7 +69,7 @@ ggplot(eig, aes(x = PC, y = eigenvalue)) +
 kept <- eig %>%
   group_by(space) %>%
   summarise(
-    features = ifelse(space[1] == "MFCC", 179, 1024),
+    features = c(MFCC = 179, BirdNET = 1024, Spectral = 27)[space[1]],
     PCs_kept = { ok <- eigenvalue > threshold; which.min(ok) - 1 },
     variance_kept = sum(share[1:which.min(eigenvalue > threshold) - 1])
   )
@@ -122,11 +122,11 @@ checks %>%
   kable(digits = 3)
 ```
 
-The modularity of the two-dimensional projections is close to its ceiling for both spaces, even for shuffled data, so modularity barely separates them after UMAP. Silhouette width is more informative. After UMAP, both spaces are well above their shuffled values (0.47 and 0.61 against about 0.26), and BirdNET is higher. Before UMAP, the silhouettes are small (0.05 for MFCC and 0.07 for BirdNET, against 0.02 shuffled), so most of the apparent grouping appears only after projection.
+The modularity of the two-dimensional projections is close to its ceiling for all three spaces, even for shuffled data, so modularity barely separates them after UMAP. Silhouette width is more informative. After UMAP, BirdNET (0.59) and MFCC (0.47) are well above their shuffled values (about 0.27 and 0.26), with BirdNET higher. Spectral features reach 0.30, against 0.26 for shuffled data, so they show little grouping beyond what UMAP produces from random data. Before UMAP, MFCC (0.05) and BirdNET (0.07) are above their shuffled values (0.02 and 0.03). For spectral features the silhouette before UMAP (0.05) is lower than its shuffled value (0.07), so their PC-level structure is no clearer than chance.
 
 # Summary
 
 - Parallel analysis retains a set of components in each space, with each set holding most of the variance.
-- After UMAP projection, both spaces are clearly structured, and BirdNET separates calls better, at each neighbourhood size.
+- After UMAP projection, MFCC and BirdNET are clearly structured, and BirdNET separates calls better than MFCC at each neighbourhood size (k = 10, 15 and 30). Spectral features are barely above their shuffled values, so they do not add structure beyond the other two.
 - Modularity of the 2D projections is not informative on its own, because shuffled data also reach high values.
 - Calls do not form a clean cluster for each bird, which is expected for males with many call types.

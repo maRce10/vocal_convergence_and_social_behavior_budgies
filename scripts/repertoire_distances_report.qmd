@@ -94,7 +94,7 @@ ggplot(both, aes(x = factor(block), y = energy, fill = treatment.1)) +
   labs(x = "Acoustic block", y = "Energy distance between birds", fill = "Treatment")
 ```
 
-BirdNET distances are about three times larger than MFCC distances (median 15.6 vs 5.2), because each space has its own scale. Compare the spaces by their rank order, not by absolute values.
+BirdNET distances are about three times larger than MFCC distances (median 15.9 vs 5.2), because each space has its own scale. Compare the spaces by their rank order, not by absolute values.
 
 # Precision of each distance
 
@@ -161,7 +161,7 @@ ggplot(wide, aes(x = MFCC, y = BirdNET)) +
        subtitle = paste0("Spearman rho = ", round(rho, 2), ", n = ", nrow(wide), " pairs"))
 ```
 
-The two measures are correlated (Spearman rho = 0.69 across the 274 shared pairs), but not identically, so the choice of space changes which pairs look most different.
+The two measures are correlated (Spearman rho = 0.70 across the 274 shared pairs), but not identically, so the choice of space changes which pairs look most different.
 
 # Summary
 

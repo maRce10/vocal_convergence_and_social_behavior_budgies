@@ -981,7 +981,7 @@ ggplot(dat_chain, aes(ac, aff_log, colour = agolag)) +
 ::: {.alert .alert-success}
 # Takeaways {#takeaways .unnumbered .unlisted}
 
-Acoustic distance metric: **BirdNET energy distance** (2 s noise-padded clips, parallel-analysis PCs), with social and acoustic blocks aligned by recording date
+Acoustic distance metric: **BirdNET energy distance** (2 s noise-padded clips, band-limited to 0.5–8 kHz, parallel-analysis PCs), with social and acoustic blocks aligned by recording date
 
 - **Social behavior during a period and acoustic change** (Model 1, n = `r nrow(dat_m1)` dyad-periods): proximity `r support(c_m1_prox)`, agonistic `r support(c_m1_ago)`, affiliative `r support(c_m1_aff)` (LOO vs null: `r l_m1$verdict`).
 - **Social -> later acoustic change** (Model 2): proximity `r support(c_m2_ac_prox)`, agonistic `r support(c_m2_ac_ago)`, affiliative `r support(c_m2_ac_aff)`.

@@ -7,7 +7,7 @@ toc: false
 
 This site contains the statistical analysis of how social interactions and vocal convergence influence each other in budgerigars (*Melopsittacus undulatus*). Twelve groups of four birds (Young and Old treatments) were recorded over five consecutive acoustic blocks, and proximity, affiliative and agonistic interactions were scored from video during the same period.
 
-Acoustic similarity between the two birds of each dyad is the energy distance between their call distributions. Calls are represented by BirdNET V2.4 embeddings of 2 s clips (each call with the real background before and after it, padded with background noise where the recording did not contain enough), reduced to the principal components kept by parallel analysis.
+Acoustic similarity between the two birds of each dyad is the energy distance between their call distributions. Calls are represented by BirdNET V2.4 embeddings of 2 s clips (each call with the real background before and after it, padded with background noise where the recording did not contain enough), band-limited to 0.5–8 kHz and reduced to the principal components kept by parallel analysis.
 
 ## Analysis reports
 
@@ -17,21 +17,22 @@ Acoustic similarity between the two birds of each dyad is the energy distance be
 
 ## Choice of acoustic representation
 
-Two representations were compared by how clearly the calls form groups (modularity of a nearest-neighbour graph, and silhouette width), using MFCC summaries and BirdNET embeddings. Each space was reduced by parallel analysis and then projected to 2D with UMAP:
+Three representations were compared by how clearly the calls form groups (modularity of a nearest-neighbour graph, and silhouette width), using MFCC summaries, BirdNET embeddings and spectral measures. Each space was reduced by parallel analysis and then projected to 2D with UMAP:
 
 | Representation | Modularity | Silhouette |
 |---|---|---|
 | MFCC | 0.966 | 0.474 |
-| BirdNET | 0.981 | 0.614 |
+| BirdNET (0.5–8 kHz) | 0.979 | 0.591 |
+| Spectral (0.5–8 kHz) | 0.956 | 0.303 |
 
-Both sets of scores are above the values expected from shuffled data, and BirdNET separates calls better at every neighbourhood size tested (k = 10, 15 and 30). BirdNET was therefore used for the analysis.
+All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are above the values expected from shuffled data, and BirdNET separates calls better than MFCC at every neighbourhood size tested (k = 10, 15 and 30). Spectral measures are barely above shuffled data (0.30 against 0.26), so they add no structure beyond the other two. BirdNET was therefore used for the analysis.
 
 ## Main results
 
 - **Agonistic interactions predict later convergence.** Dyads with more agonistic interactions in one block became more similar acoustically in the next block (median −0.20, 95% CI [−0.34, −0.06]).
 - **Affiliative interactions go with convergence in the same period** (median −0.17, 95% CI [−0.29, −0.06]).
 - **Proximity has no detectable effect** on acoustic change in either direction.
-- **Acoustic similarity does not clearly predict later social behaviour.** The affiliative effect is close to the threshold but not supported.
+- **Acoustic similarity does not clearly predict later social behaviour.** The affiliative effect is suggestive (probability of direction 0.951, 95% CI includes zero), not credible.
 - **A placebo model found no effects of future social behaviour.** Interactions that happen *later* cannot cause a sound change that happened earlier, so any link with them would have to come from something that stays the same across time, such as two birds that are always close and always sound alike. Because future interactions show no link to acoustic change, the associations above are tied to *when* the interactions happen, and a stable pair trait is an unlikely explanation. This does not prove that interactions cause the change: it only rules out one alternative explanation.
 
 ::: {.figure-gallery}

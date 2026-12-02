@@ -51,7 +51,7 @@ p3 <- ggplot(ce3, aes(x = aclag, y = estimate__)) +
   labs(x = "Acoustic dissimilarity in the previous block (standardised)",
        y = "Affiliative interactions in the next block (count)",
        title = "Next block: acoustic dissimilarity and affiliative interactions",
-       subtitle = "Borderline: probability of direction 0.949, not supported by the 0.95 cutoff")
+       subtitle = "Suggestive: probability of direction 0.951, 95% CI includes zero")
 ggsave(file.path(figs, "main_acoustic_next_affiliative.png"), p3, width = 7, height = 5, dpi = 300)
 
 cat("saved\n")

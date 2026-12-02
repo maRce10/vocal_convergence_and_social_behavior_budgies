@@ -1,6 +1,6 @@
 ---
 title: "Distances among bird repertoires"
-subtitle: "Pairwise energy distances between the call repertoires of birds, BirdNET and MFCC"
+subtitle: "Energy distances between birds, BirdNET and MFCC"
 author: "Marcelo Araya-Salas"
 date: today
 format:

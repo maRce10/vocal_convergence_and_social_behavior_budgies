@@ -1,6 +1,6 @@
 ---
 title: "Acoustic space of budgerigar calls"
-subtitle: "PCA by parallel analysis, UMAP projections, and modularity and silhouette of MFCC, BirdNET and spectral spaces"
+subtitle: "Parallel analysis, UMAP and cluster scores for MFCC, BirdNET and spectral features"
 author: "Marcelo Araya-Salas"
 date: today
 format:

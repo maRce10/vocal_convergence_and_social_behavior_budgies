@@ -1,6 +1,6 @@
 ---
 title: "Feature measurement"
-subtitle: "How each call is measured, how the features are reduced, and how call differences between birds are scored"
+subtitle: "How calls are measured and compared"
 author: "Marcelo Araya-Salas"
 date: today
 format:

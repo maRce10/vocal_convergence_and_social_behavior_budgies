@@ -1,8 +1,10 @@
+import os
 import numpy as np
+WORK = os.environ.get("BIRDNET_WORK", "birdnet_work")
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 N_PERM, PERC = 20, 95
-X = np.load("birdnet_embeddings_bp.npy")
+X = np.load(os.path.join(WORK, "birdnet_embeddings_bp.npy"))
 Xs = StandardScaler().fit_transform(X)
 obs = PCA().fit(Xs).explained_variance_
 rp = np.random.default_rng(2)
@@ -17,5 +19,5 @@ for k in range(len(obs)):
     else: break
 print("PCs kept:", keep, flush=True)
 Z = PCA(n_components=keep).fit_transform(Xs)
-np.save("pcs_BirdNET_bp.npy", Z)
+np.save(os.path.join(WORK, "pcs_BirdNET_bp.npy"), Z)
 print("saved", Z.shape, flush=True)

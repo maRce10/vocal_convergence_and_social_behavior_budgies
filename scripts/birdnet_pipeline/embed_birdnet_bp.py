@@ -18,8 +18,9 @@ import tensorflow as tf
 from scipy.signal import butter, sosfiltfilt
 SOS = butter(5, [500, 8000], btype="bandpass", fs=48000, output="sos")  # same band as MFCC/spectral (0.5-8 kHz)
 
-WORK = "/home/m/birdnet_work"
-MODEL = "/home/m/BirdNET-Analyzer/birdnet_analyzer/checkpoints/V2.4/BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite"
+import os
+WORK = os.environ.get("BIRDNET_WORK", "birdnet_work")  # intermediate files; relative to the project root
+MODEL = os.environ.get("BIRDNET_MODEL", "BirdNET-Analyzer/birdnet_analyzer/checkpoints/V2.4/BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite")
 SR = 48000
 CLIP = 2 * SR        # 2 s clips
 SIG_LEN = 3 * SR     # BirdNET input length

@@ -1,6 +1,7 @@
 # Band-matched comparison (0.5-8 kHz): BirdNET (band-limited) and spectral features.
 # For each space: parallel analysis, UMAP 2D at k = 10, 15, 30, Louvain Q, silhouette.
 # Shuffled-data control at k = 15 (PCs shuffled per column, then the same pipeline).
+work <- Sys.getenv("BIRDNET_WORK", "birdnet_work")  # relative to the project root
 suppressMessages({library(FNN); library(igraph); library(uwot); library(cluster)})
 N_PERM <- 20; PERC <- 0.95; SUB <- 10000
 set.seed(1)
@@ -46,25 +47,25 @@ run_space <- function(X, name) {
 }
 
 # spectral features (same band, window and overlap as MFCC)
-sp <- readRDS("spectro_analysis.RDS")
+sp <- readRDS(file.path(work, "spectro_analysis.RDS"))
 Xs_sp <- as.matrix(sp[, sapply(sp, is.numeric) & names(sp) != "selec"])
 Xs_sp <- Xs_sp[, apply(Xs_sp, 2, function(x) sd(x) > 0), drop = FALSE]
 out_sp <- run_space(Xs_sp, "Spectral")
 
 # BirdNET, band-limited to 0.5-8 kHz
 n <- 49573
-X_bp <- matrix(readBin("birdnet_bp.f32", "numeric", n = n * 1024, size = 4), nrow = n, byrow = TRUE)
+X_bp <- matrix(readBin(file.path(work, "birdnet_bp.f32"), "numeric", n = n * 1024, size = 4), nrow = n, byrow = TRUE)
 out_bp <- run_space(X_bp, "BirdNET")
 
 res <- rbind(out_sp$results, out_bp$results)
 nul <- rbind(out_sp$null, out_bp$null)
 eig <- rbind(out_sp$eig, out_bp$eig)
-write.csv(res, "band_matched_results.csv", row.names = FALSE)
-write.csv(nul, "band_matched_null.csv", row.names = FALSE)
-write.csv(eig, "band_matched_eigen.csv", row.names = FALSE)
-meta <- read.csv("mfcc_features.csv")[, c("ID", "group", "block")]
+write.csv(res, file.path(work, "band_matched_results.csv"), row.names = FALSE)
+write.csv(nul, file.path(work, "band_matched_null.csv"), row.names = FALSE)
+write.csv(eig, file.path(work, "band_matched_eigen.csv"), row.names = FALSE)
+meta <- read.csv(file.path(work, "mfcc_features.csv"))[, c("ID", "group", "block")]
 write.csv(rbind(cbind(space = "Spectral", meta, UMAP1 = out_sp$coords[, 1], UMAP2 = out_sp$coords[, 2]),
                 cbind(space = "BirdNET", meta, UMAP1 = out_bp$coords[, 1], UMAP2 = out_bp$coords[, 2])),
-          "band_matched_umap_k15.csv", row.names = FALSE)
+          file.path(work, "band_matched_umap_k15.csv"), row.names = FALSE)
 print(res); print(nul)
 cat("done\n")

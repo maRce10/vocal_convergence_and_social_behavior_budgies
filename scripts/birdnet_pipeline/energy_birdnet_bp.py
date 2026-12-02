@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 from scipy.spatial.distance import cdist
 
-WORK = "/home/m/birdnet_work"
+import os
+WORK = os.environ.get("BIRDNET_WORK", "birdnet_work")  # relative to the project root
 N_BOOT = 100
 MIN_CALLS = 10
 rng = np.random.default_rng(123)

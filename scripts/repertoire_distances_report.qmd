@@ -60,7 +60,7 @@ Each distance has a bootstrap standard error from 100 resamples of each bird's c
 Two acoustic spaces are compared:
 
 - **BirdNET** (main): V2.4 embeddings of 2 s clips (call plus real background, padded with background noise), reduced to the principal components kept by parallel analysis.
-- **MFCC** (comparison): summary MFCC features, with the distances from the earlier MFCC pipeline.
+- **MFCC** (comparison): summary MFCC features.
 
 # Overview
 

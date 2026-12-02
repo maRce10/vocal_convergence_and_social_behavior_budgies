@@ -1,10 +1,10 @@
 """Energy distances between birds on the BirdNET (2 s noise-padded) parallel-analysis PCs.
 
-Same definition as the MFCC pipeline in stats_v06_energy.qmd:
+Energy distance:
   energy = 2*mean(D[a,b]) - sum(D[a,a])/(na(na-1)) - sum(D[b,b])/(nb(nb-1))
 with D the call-to-call Euclidean distances within a group and block, and within-bird
 terms excluding self-pairs. Bootstrap SE from 100 resamples of each bird's calls.
-Only birds with at least 10 calls in a block are used (same rule as the MFCC version).
+Only birds with at least 10 calls in a block are used.
 """
 import numpy as np
 import pandas as pd

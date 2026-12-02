@@ -67,10 +67,10 @@ knitr::opts_chunk$set(
 # Purpose {.unnumbered .unlisted}
 
 - Test whether social interactions (proximity, affiliative and agonistic interactions) and acoustic convergence (energy distance between the calls of two birds) influence each other over time
-- Changes from `stats_v05_energy.qmd`, aimed at correctness and statistical power:
-    1. **Block alignment**: social block *k* was recorded during acoustic block *k + 1* in every group, so social data are now matched to the acoustic block recorded at the same time (previous versions matched equal block numbers, pairing acoustic data with social data from one block later)
-    2. **Acoustic block 1 as baseline**: recorded before the first social observation, it now provides the starting acoustic similarity for the first social period
-    3. **Likelihoods matching the data**: proximity modeled as the number of scans in which the two birds were < 10 cm apart out of the valid scans (beta-binomial), and interaction counts as negative binomial, instead of z-scored Gaussian responses
+- The analysis, designed for correctness and statistical power:
+    1. **Block alignment**: social block *k* was recorded during acoustic block *k + 1* in every group, so social data are matched to the acoustic block recorded at the same time
+    2. **Acoustic block 1 as baseline**: recorded before the first social observation, it provides the starting acoustic similarity for the first social period
+    3. **Likelihoods matching the data**: proximity modeled as the number of scans in which the two birds were < 10 cm apart out of the valid scans (beta-binomial), and interaction counts as negative binomial
     4. **Measurement error in acoustic distance**: bootstrap standard errors of each energy distance enter the models when acoustic dissimilarity is the response (`se()`), so dyads with few calls weigh less. When it is a (lagged) predictor its error is not modeled: `me()` slowed sampling about 25-fold, and ignoring predictor error can only attenuate its slope toward zero, so those estimates are conservative
     5. **Joint cross-lagged model**: acoustic and social responses modeled together, each on the previous block's values of the others
     6. **Inference based on effect posteriors** (pd, 95% CI); LOO comparisons are reported per response as a secondary check
@@ -108,7 +108,7 @@ sketchy::load_packages(packages = packages)
 
 ## Acoustic distances with measurement error
 
-- Use the principal components of the BirdNET embeddings that parallel analysis keeps (see [Feature measurement](feature_measurement.qmd)), keeping individual/blocks with at least 10 calls. Unlike previous versions, **acoustic block 1 is kept** as the baseline, and the minimum is lowered from 25 to **10 calls**: the bootstrap SE below down-weights imprecise distances, so birds with 10 to 24 calls can contribute instead of being discarded (below 10 calls the energy distance itself becomes unreliable)
+- Use the principal components of the BirdNET embeddings that parallel analysis keeps (see [Feature measurement](feature_measurement.qmd)), keeping individual/blocks with at least 10 calls. **Acoustic block 1 is kept** as the baseline, and birds with **at least 10 calls** are used: the bootstrap SE below down-weights imprecise distances, so birds with 10 to 24 calls can contribute instead of being discarded (below 10 calls the energy distance itself becomes unreliable)
 - For each pair of birds from the same group recorded in the same block, compute the **energy distance** $2E\|X - Y\| - E\|X - X'\| - E\|Y - Y'\|$ from call-to-call Euclidean distances in PC space: the mean distance between the calls of the two birds minus each bird's own within-bird call variability (within-bird terms exclude self-pairs, U-statistic). It is 0 only when both birds' call distributions are identical
 - Its precision depends on how many calls each bird has (10 to > 1,000), so a **bootstrap standard error** is estimated by resampling each bird's calls (100 replicates)
 
@@ -282,14 +282,12 @@ n_models <- data.frame(
   model = c("Model 1: social during period -> acoustic change",
             "Model 2: cross-lagged, acoustic response",
             "Model 2: cross-lagged, social responses",
-            "Placebo: next period social -> acoustic change",
-            "stats_v05 lagged models (misaligned blocks)"),
+            "Placebo: next period social -> acoustic change"),
   rows = c(
     sum(complete.cases(dat[, c("ac", "aclag", "prox", "ago", "aff")])),
     sum(complete.cases(dat[, c("ac", "aclag", "proxlag", "agolag", "afflag")])),
     sum(complete.cases(dat[, c("aclag", "prox", "proxlag", "ago", "agolag", "aff", "afflag")])),
-    sum(complete.cases(dat[, c("ac", "aclag", "proxlead", "agolead", "afflead")])),
-    77
+    sum(complete.cases(dat[, c("ac", "aclag", "proxlead", "agolead", "afflead")]))
   )
 )
 
@@ -929,7 +927,6 @@ Acoustic distance metric: **BirdNET energy distance** (2 s noise-padded clips, b
 - **Acoustic -> later social behavior** (Model 2): proximity `r support(c_m2_close)`, agonistic `r support(c_m2_ago)`, affiliative `r support(c_m2_aff)`.
 - **Robustness**: placebo `r if (!pl_flag) "passed" else "not clean"`; largest shift of a key effect under a wider prior `r sprintf("%.3f", max(abs(sens$shift)))`.
 - **Co-occurrence** (joint model, n = `r nrow(dat_chain)` dyad-blocks): agonistic interactions in one block go with convergence in the next (`r sprintf('%.2f', chain_eff$median[1])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[1])`, `r sprintf('%.2f', chain_eff$hi[1])`]) and with more affiliative interactions in the next (`r sprintf('%.2f', chain_eff$median[2])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[2])`, `r sprintf('%.2f', chain_eff$hi[2])`]). Convergence and affiliation co-occur in the same block after accounting for agonism (residual correlation `r sprintf('%.2f', chain_eff$median[3])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[3])`, `r sprintf('%.2f', chain_eff$hi[3])`]). This is co-occurrence, not sequence.
-- Results from `stats_v05_energy.qmd` and earlier versions paired acoustic data with social data from one block later, so they are not directly comparable with these.
 :::
 
 <!-- '---' adds a gray vertical line -->

@@ -11,6 +11,7 @@ Acoustic similarity between the two birds of each dyad is the energy distance be
 
 ## Analysis reports
 
+- **[Feature measurement](scripts/feature_measurement.qmd)**: how each call is measured (MFCC summaries, spectral measures, BirdNET embeddings of noise-padded clips), how the features are reduced, and how the energy distance between two birds is computed
 - **[Acoustic space](scripts/acoustic_space_report.qmd)**: how the MFCC and BirdNET call spaces were reduced (parallel analysis), projected (UMAP) and scored for grouping, against shuffled data
 - **[Repertoire distances](scripts/repertoire_distances_report.qmd)**: pairwise energy distances between birds, their precision, and how they compare between BirdNET and MFCC
 - **[Statistical analysis](scripts/stats_v06_birdnet.qmd)**: BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of acoustic change during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), and robustness checks (placebo, prior sensitivity)

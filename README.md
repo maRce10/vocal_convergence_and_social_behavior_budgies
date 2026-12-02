@@ -18,6 +18,7 @@ _quarto.yml, index.qmd, styles.css      Quarto website configuration (cached cod
 _figure-download.html                   Adds a download button below each figure
 .github/workflows/publish.yml           GitHub Actions workflow that builds the website and deploys it to GitHub Pages
 scripts/
+  feature_measurement.qmd               How calls are measured and how distances are computed
   stats_v06_birdnet.qmd                 Statistical analysis (latest version, BirdNET acoustic distances)
   acoustic_space_report.qmd             Acoustic space: PCA by parallel analysis, UMAP and grouping scores
   repertoire_distances_report.qmd       Pairwise energy distances between birds' repertoires

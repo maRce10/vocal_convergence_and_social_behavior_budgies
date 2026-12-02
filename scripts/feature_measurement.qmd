@@ -1,0 +1,105 @@
+---
+title: "Feature measurement"
+subtitle: "How each call is measured, how the features are reduced, and how call differences between birds are scored"
+author: "Marcelo Araya-Salas"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    css: qmd.css
+    embed-resources: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+suppressMessages({
+  library(ggplot2)
+  library(dplyr)
+  library(knitr)
+})
+theme_set(theme_bw(base_size = 12))
+
+eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
+```
+
+# Overview
+
+Every call is turned into a set of numbers (its features). The features of each representation are reduced to the components kept by parallel analysis. The calls of each bird are then compared with the calls of its partner using energy distance, giving one acoustic distance per dyad per block. This page describes each step. The acoustic space and the choice of representation are in the [Acoustic space](acoustic_space_report.qmd) report, and the analysis that uses the distances is in the [Statistical analysis](stats_v06_birdnet.qmd).
+
+# Recordings and call selection
+
+Calls were selected from the recordings with a selection table that holds the call waveforms, sampled at 19 kHz, 16-bit, with 0.1 s of margin before and after each call. Only calls from birds with at least 10 calls in a block were used for the distances.
+
+# The three feature sets
+
+All three feature sets are measured in the same frequency band, 0.5–8 kHz, so that the comparison is not driven by differences in the band they cover.
+
+| Feature set | Measured with | Features per call | Input | Band | Window / overlap |
+|---|---|---|---|---|---|
+| MFCC summaries | `mfcc_stats` (warbleR) | 179 | Call | 0.5–8 kHz | 512 samples / 50% |
+| Spectral measures | `spectro_analysis` (warbleR) | 27 | Call | 0.5–8 kHz | 512 samples / 50% |
+| BirdNET embedding | BirdNET V2.4 (FP32), layer before the classifier | 1,024 | 2 s clip, band-limited | 0.5–8 kHz | Model's own |
+
+## MFCC summaries
+
+The mel-frequency cepstral coefficients (MFCC) describe the shape of the spectrum. Each call has 25 coefficients, and each coefficient is summarised by seven statistics: minimum, maximum, median, mean, variance, skewness and kurtosis. This gives 175 features. Four more come from the first and second derivatives of the coefficients (the mean and variance of each), for 179 features in total.
+
+## Spectral measures
+
+`spectro_analysis` from warbleR gives 27 measures per call, describing the duration, frequency (mean, median, quartiles, inter-quartile range, skewness, kurtosis, spectral entropy and flatness, dominant frequency and its range and slope), and time (quartiles, inter-quartile range, time entropy and the time of the peak).
+
+## BirdNET embedding
+
+BirdNET is a neural network trained to recognise bird sounds. Its 1,024-dimensional embedding is the layer just before the classifier, so it describes the sound rather than a species label. Each call is measured from a 2 s clip built as follows:
+
+- **Real background.** The clip keeps the real recording before and after the call, up to 2 s in total.
+- **Noise fill.** Where the recording had too little margin, the clip is completed with background taken from the same recording. Random chunks of 20–100 ms are reversed, given random polarity and gain (0.8–1.2) and joined with 5 ms crossfades, so the filled background is not an exact copy of any stretch of the recording.
+- **Band-limiting.** The clip is filtered to 0.5–8 kHz with a fifth-order Butterworth band-pass filter, applied forwards and backwards so that it adds no delay.
+- **Embedding.** The clip is padded to the 3 s input BirdNET expects and embedded at 48 kHz.
+
+The noise fill matters because a clip padded with silence would describe the padding, not the call.
+
+# From features to a distance per pair of birds
+
+## Reducing the features
+
+Each feature set is standardised and run through principal component analysis (PCA). The number of components is set by parallel analysis: the features are shuffled independently 20 times, and a component is kept while its eigenvalue is greater than the 95th percentile of the shuffled eigenvalues. This keeps components that carry more variance than chance, rather than a fixed share of variance.
+
+```{r pc-table}
+kept <- eig %>%
+  group_by(space) %>%
+  summarise(
+    features = c(MFCC = 179, BirdNET = 1024, Spectral = 27)[space[1]],
+    PCs_kept = which.min(eigenvalue > threshold) - 1,
+    variance_kept = sum(share[seq_len(which.min(eigenvalue > threshold) - 1)])
+  )
+kable(kept, digits = 3, col.names = c("Feature set", "Features", "PCs kept", "Variance explained by kept PCs"))
+```
+
+Parallel analysis keeps 119 components for BirdNET, 46 for MFCC and 7 for spectral measures. The kept components are the input to the distances below.
+
+## Energy distance between two birds
+
+For two birds *a* and *b*, with their calls represented as points in the kept components, the energy distance is
+
+$$E_{ab} = 2\,\overline{D}_{ab} - \overline{D}_{aa} - \overline{D}_{bb}$$
+
+where $\overline{D}_{ab}$ is the mean distance between every call of *a* and every call of *b*, and $\overline{D}_{aa}$ and $\overline{D}_{bb}$ are the mean distances between pairs of calls within each bird (self-pairs excluded). The distance is zero when the two sets of calls are indistinguishable and grows as they differ in location or spread.
+
+Each dyad's distance is computed for each block, using only birds with at least 10 calls in that block. The distances were computed in Python with the same formula as the R version, and the two agree to numerical precision for the point estimates.
+
+## Precision of the distances
+
+Each bird's calls were resampled with replacement 100 times, and the distance was recomputed for each resample. The standard deviation of these values is the bootstrap standard error, which is carried into the statistical model as the measurement error of each dyad's acoustic change. Distances based on few calls have large standard errors, so the model gives them less weight. Precision of the pairwise distances is shown in the [Repertoire distances](repertoire_distances_report.qmd) report.
+
+# Summary
+
+- Calls are measured with MFCC summaries, spectral measures or BirdNET embeddings, all in the same 0.5–8 kHz band.
+- Parallel analysis keeps only the principal components that carry more variance than chance.
+- The distance between two birds is their energy distance, computed on the kept components of each block, with a bootstrap standard error.
+- The BirdNET embedding of noise-filled 2 s clips is the representation used in the statistical analysis.

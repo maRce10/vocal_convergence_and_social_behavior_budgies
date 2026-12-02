@@ -3,6 +3,7 @@ project:
   output-dir: _site
   render:
     - index.qmd
+    - scripts/feature_measurement.qmd
     - scripts/stats_v06_birdnet.qmd
     - scripts/acoustic_space_report.qmd
     - scripts/repertoire_distances_report.qmd
@@ -21,6 +22,8 @@ website:
     left:
       - href: index.qmd
         text: Home
+      - href: scripts/feature_measurement.qmd
+        text: Feature measurement
       - href: scripts/stats_v06_birdnet.qmd
         text: Statistical analysis
       - href: scripts/acoustic_space_report.qmd

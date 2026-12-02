@@ -26,6 +26,7 @@
 # latest analysis only
 !/scripts/
 /scripts/*
+!/scripts/feature_measurement.qmd
 !/scripts/stats_v06_birdnet.qmd
 !/scripts/acoustic_space_report.qmd
 !/scripts/repertoire_distances_report.qmd

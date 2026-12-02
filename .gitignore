@@ -29,11 +29,14 @@
 !/scripts/stats_v06_birdnet.qmd
 !/scripts/acoustic_space_report.qmd
 !/scripts/repertoire_distances_report.qmd
+!/scripts/chain_model_birdnet.R
+!/scripts/main_results_plots.R
 !/data/
 /data/*
 !/data/processed/
 /data/processed/*
 !/data/processed/acoustic_space/
+!/data/processed/chain_effects_birdnet.csv
 !/scripts/qmd.css
 
 # rendered website (built and deployed by .github/workflows/publish.yml)

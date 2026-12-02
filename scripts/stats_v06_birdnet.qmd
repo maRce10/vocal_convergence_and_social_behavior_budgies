@@ -902,6 +902,78 @@ effects_gg
 ```
 
 
+## Co-occurrence of convergence and affiliation
+
+This section tests whether dyads whose agonistic interactions went with convergence in the next block also became more affiliative in that same block. It is a co-occurrence test: the two outcomes are measured in the same block, so the data cannot show which came first.
+
+A joint Gaussian model has two responses in block *t+1*, both predicted by agonistic interactions in block *t*, with treatment, group and dyad random effects:
+
+- acoustic change (with its bootstrap SE) on agonistic interactions in *t*;
+- log affiliative interactions (standardised) on agonistic interactions in *t* and affiliative interactions in *t*.
+
+The residual correlation between the two responses measures whether convergence and affiliation occur together after agonism is accounted for. The model has 151 dyad-blocks from 60 dyads. It uses brms default priors, because the custom priors could not be matched to the model's parameters.
+
+```{r chain-setup}
+chain_fit <- readRDS("./data/processed/fits/brms_chain_birdnet.rds")
+chain_eff <- read.csv("./data/processed/chain_effects_birdnet.csv")
+
+zc <- function(x) (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
+dat_chain <- dat
+dat_chain$aff_log <- zc(log1p(dat_chain$affiliative))
+dat_chain <- dat_chain[complete.cases(dat_chain[, c("ac", "acse", "agolag", "afflag", "aff_log",
+                                                    "treatment", "group", "indiv.1", "indiv.2")]), ]
+```
+
+```{r chain-table}
+knitr::kable(data.frame(
+  Path = chain_eff$term,
+  Median = round(chain_eff$median, 2),
+  `95% CI` = paste0("[", round(chain_eff$lo, 2), ", ", round(chain_eff$hi, 2), "]"),
+  `Probability of direction` = round(chain_eff$pd, 3),
+  check.names = FALSE))
+```
+
+Convergence is coded as negative. Agonistic interactions in *t* go with convergence in *t+1* and with more affiliative interactions in *t+1*. After accounting for agonism, the negative residual correlation means dyads that converged in *t+1* were also more affiliative in *t+1*.
+
+```{r chain-plots}
+#| fig-width: 9
+#| fig-height: 4
+ce_ac <- conditional_effects(chain_fit, effects = "agolag", resp = "ac", re_formula = NA)[[1]]
+ce_aff <- conditional_effects(chain_fit, effects = "agolag", resp = "afflog", re_formula = NA)[[1]]
+
+p_ac <- ggplot(ce_ac, aes(agolag, estimate__)) +
+  geom_ribbon(aes(ymin = lower__, ymax = upper__), fill = "#408AB4", alpha = 0.25) +
+  geom_line(colour = "#408AB4", linewidth = 1) +
+  geom_point(data = dat_chain, aes(agolag, ac), inherit.aes = FALSE, colour = "grey30", alpha = 0.35) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
+  labs(x = "Agonistic interactions in the previous block (standardised)",
+       y = "Acoustic change in the block (standardised)",
+       title = "Agonism and convergence")
+
+p_aff <- ggplot(ce_aff, aes(agolag, estimate__)) +
+  geom_ribbon(aes(ymin = lower__, ymax = upper__), fill = "#408AB4", alpha = 0.25) +
+  geom_line(colour = "#408AB4", linewidth = 1) +
+  geom_point(data = dat_chain, aes(agolag, aff_log), inherit.aes = FALSE, colour = "grey30", alpha = 0.35) +
+  labs(x = "Agonistic interactions in the previous block (standardised)",
+       y = "Log affiliative interactions (standardised)",
+       title = "Agonism and affiliation")
+
+gridExtra::grid.arrange(p_ac, p_aff, ncol = 2)
+```
+
+```{r chain-scatter}
+#| fig-width: 6
+#| fig-height: 4.5
+ggplot(dat_chain, aes(ac, aff_log, colour = agolag)) +
+  geom_point(alpha = 0.7) +
+  scale_colour_gradient(low = "grey80", high = "#408AB4", name = "Agonism\n(previous block)") +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey40") +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
+  labs(x = "Acoustic change in the block (standardised; negative = convergence)",
+       y = "Log affiliative interactions in the block (standardised)",
+       title = "Convergence and affiliation in the same block")
+```
+
 <!-- '&nbsp;' adds blank space -->
 
 <!-- light green box -->
@@ -915,6 +987,7 @@ Acoustic distance metric: **BirdNET energy distance** (2 s noise-padded clips, p
 - **Social -> later acoustic change** (Model 2): proximity `r support(c_m2_ac_prox)`, agonistic `r support(c_m2_ac_ago)`, affiliative `r support(c_m2_ac_aff)`.
 - **Acoustic -> later social behavior** (Model 2): proximity `r support(c_m2_close)`, agonistic `r support(c_m2_ago)`, affiliative `r support(c_m2_aff)`.
 - **Robustness**: placebo `r if (!pl_flag) "passed" else "not clean"`; largest shift of a key effect under a wider prior `r sprintf("%.3f", max(abs(sens$shift)))`.
+- **Co-occurrence** (joint model, n = `r nrow(dat_chain)` dyad-blocks): agonistic interactions in one block go with convergence in the next (`r sprintf('%.2f', chain_eff$median[1])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[1])`, `r sprintf('%.2f', chain_eff$hi[1])`]) and with more affiliative interactions in the next (`r sprintf('%.2f', chain_eff$median[2])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[2])`, `r sprintf('%.2f', chain_eff$hi[2])`]). Convergence and affiliation co-occur in the same block after accounting for agonism (residual correlation `r sprintf('%.2f', chain_eff$median[3])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[3])`, `r sprintf('%.2f', chain_eff$hi[3])`]). This is co-occurrence, not sequence.
 - Results from `stats_v05_energy.qmd` and earlier versions paired acoustic data with social data from one block later, so they are not directly comparable with these.
 :::
 

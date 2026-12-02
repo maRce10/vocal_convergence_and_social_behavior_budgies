@@ -27,6 +27,13 @@
 !/scripts/
 /scripts/*
 !/scripts/stats_v06_birdnet.qmd
+!/scripts/acoustic_space_report.qmd
+!/scripts/repertoire_distances_report.qmd
+!/data/
+/data/*
+!/data/processed/
+/data/processed/*
+!/data/processed/acoustic_space/
 !/scripts/qmd.css
 
 # rendered website (built and deployed by .github/workflows/publish.yml)

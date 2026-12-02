@@ -1,0 +1,170 @@
+---
+title: "Distances among bird repertoires"
+subtitle: "Pairwise energy distances between the call repertoires of birds, BirdNET and MFCC"
+author: "Marcelo Araya-Salas"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    css: qmd.css
+    embed-resources: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+suppressMessages({
+  library(ggplot2)
+  library(dplyr)
+  library(tidyr)
+})
+
+theme_set(theme_bw(base_size = 12))
+
+energy_birdnet <- readRDS("../data/processed/energy_distances_birdnet_bootstrap_min10calls.RDS")
+energy_mfcc <- readRDS("../data/processed/energy_distances_bootstrap_min10calls.RDS")
+dyads <- read.csv("../data/processed/dyad_by_time_birdnet_aligned.csv")
+
+# bird -> group and treatment (taken from the dyad table)
+bird_info <- dyads %>%
+  transmute(ID = indiv.1, group, treatment) %>%
+  distinct(ID, .keep_all = TRUE)
+bird_info <- bind_rows(bird_info, dyads %>% transmute(ID = indiv.2, group, treatment)) %>%
+  distinct(ID, .keep_all = TRUE)
+
+prep <- function(d, space) {
+  d %>%
+    left_join(bird_info %>% rename(indiv.1 = ID, group.1 = group, treatment.1 = treatment), by = "indiv.1") %>%
+    mutate(space = space, block = time, pair = paste(indiv.1, indiv.2, sep = "-"),
+           precision = energy / energy_se)
+}
+both <- bind_rows(prep(energy_birdnet, "BirdNET"), prep(energy_mfcc, "MFCC"))
+bn <- filter(both, space == "BirdNET")
+```
+
+# What is measured
+
+Each bird's repertoire is the set of its calls. For every pair of birds in the same group and acoustic block, the **energy distance** compares the two sets of calls in principal-component space:
+
+$$
+E = 2\,\overline{D}_{ab} - \overline{D}_{aa} - \overline{D}_{bb}
+$$
+
+where $\overline{D}_{ab}$ is the mean distance between calls of bird $a$ and bird $b$, and $\overline{D}_{aa}$, $\overline{D}_{bb}$ are each bird's mean distance between its own calls (self-pairs excluded). The distance is 0 when the two repertoires are indistinguishable, and grows as they differ in location or spread.
+
+Each distance has a bootstrap standard error from 100 resamples of each bird's calls. Birds with fewer than 10 calls in a block are excluded.
+
+Two acoustic spaces are compared:
+
+- **BirdNET** (main): V2.4 embeddings of 2 s clips (call plus real background, padded with background noise), reduced to the principal components kept by parallel analysis.
+- **MFCC** (comparison): summary MFCC features reduced by the 90% variance rule used earlier.
+
+# Overview
+
+```{r overview}
+overview <- both %>%
+  group_by(space) %>%
+  summarise(
+    pairs = n(),
+    birds = n_distinct(c(indiv.1, indiv.2)),
+    groups = n_distinct(group.1),
+    blocks = n_distinct(block),
+    median_distance = median(energy),
+    IQR = paste(round(quantile(energy, 0.25), 1), round(quantile(energy, 0.75), 1), sep = " to "),
+    median_SE = median(energy_se),
+    median_precision = median(precision)
+  )
+knitr::kable(overview, digits = 2, col.names = c("Space", "Pairs", "Birds", "Groups", "Blocks",
+  "Median distance", "Interquartile range", "Median SE", "Median distance / SE"))
+```
+
+# Distance distributions
+
+```{r distributions}
+#| fig-width: 8
+#| fig-height: 4.5
+ggplot(both, aes(x = factor(block), y = energy, fill = treatment.1)) +
+  geom_boxplot(outlier.size = 0.8, position = position_dodge(0.8), width = 0.7) +
+  facet_wrap(~space, scales = "free_y") +
+  scale_fill_manual(values = c(Young = "#408AB4", Old = "#E0A030"), na.value = "grey70") +
+  labs(x = "Acoustic block", y = "Energy distance between birds", fill = "Treatment")
+```
+
+BirdNET distances are about three times larger than MFCC distances (median 15.6 vs 5.2), because each space has its own scale. Compare the spaces by their rank order, not by absolute values.
+
+# Precision of each distance
+
+Bootstrap SE depends on how many calls each bird has. A distance is informative when it is large relative to its SE.
+
+```{r precision}
+#| fig-width: 8
+#| fig-height: 4.5
+both <- both %>% mutate(min_calls = pmin(n.calls.1, n.calls.2))
+ggplot(both, aes(x = min_calls, y = energy_se)) +
+  geom_point(alpha = 0.5, size = 1) +
+  scale_x_log10() +
+  facet_wrap(~space, scales = "free_y") +
+  labs(x = "Calls of the bird with fewer calls (log scale)", y = "Bootstrap SE of energy distance")
+```
+
+```{r precision-summary}
+both %>%
+  group_by(space) %>%
+  summarise(
+    `pairs with distance > 2 SE` = mean(precision > 2),
+    `median calls (fewer)` = median(min_calls)
+  ) %>%
+  knitr::kable(digits = 2)
+```
+
+# Pairwise repertoire matrices
+
+Each block of each group gives one matrix of distances between its birds. The panels below show BirdNET distances for the first block of each group.
+
+```{r matrices}
+#| fig-width: 9
+#| fig-height: 7
+bn1 <- bn %>% filter(block == 1)
+mat <- bind_rows(
+  bn1 %>% transmute(group = group.1, row = indiv.1, col = indiv.2, value = energy),
+  bn1 %>% transmute(group = group.1, row = indiv.2, col = indiv.1, value = energy)
+)
+ggplot(mat, aes(x = col, y = row, fill = value)) +
+  geom_tile() +
+  facet_wrap(~group, scales = "free") +
+  scale_fill_viridis_c(option = "C", na.value = "white") +
+  labs(x = NULL, y = NULL, fill = "Energy\ndistance") +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 7),
+        axis.text.y = element_text(size = 7))
+```
+
+# Do the two spaces agree?
+
+If the BirdNET and MFCC distances measure the same thing, pairs that differ a lot in one space should differ a lot in the other.
+
+```{r agreement}
+#| fig-width: 6
+#| fig-height: 5
+wide <- both %>%
+  select(space, pair, block, energy) %>%
+  pivot_wider(names_from = space, values_from = energy) %>%
+  filter(!is.na(BirdNET), !is.na(MFCC))
+rho <- cor(wide$BirdNET, wide$MFCC, method = "spearman")
+ggplot(wide, aes(x = MFCC, y = BirdNET)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = FALSE, colour = "#408AB4") +
+  labs(x = "MFCC energy distance", y = "BirdNET energy distance",
+       subtitle = paste0("Spearman rho = ", round(rho, 2), ", n = ", nrow(wide), " pairs"))
+```
+
+The two measures are correlated (Spearman rho = 0.69 across the 274 shared pairs), but not identically, so the choice of space changes which pairs look most different.
+
+# Summary
+
+- Pairwise energy distances are available for `r nrow(bn)` BirdNET pairs in `r n_distinct(bn$group.1)` groups across `r n_distinct(bn$block)` blocks.
+- Every pair is more than 2 bootstrap SEs away from zero in both spaces, so the pairwise comparisons are informative.
+- The two spaces give correlated but not identical distances, so the main analysis depends on the choice of acoustic representation.

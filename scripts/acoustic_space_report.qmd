@@ -1,0 +1,132 @@
+---
+title: "Acoustic space of budgerigar calls"
+subtitle: "PCA by parallel analysis, UMAP projections, and modularity and silhouette of BirdNET and MFCC spaces"
+author: "Marcelo Araya-Salas"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    css: qmd.css
+    embed-resources: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+suppressMessages({
+  library(ggplot2)
+  library(dplyr)
+  library(knitr)
+})
+theme_set(theme_bw(base_size = 12))
+
+eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
+umap_xy <- read.csv("../data/processed/acoustic_space/space_umap_coords.csv")
+k_res <- bind_rows(
+  read.csv("../data/processed/acoustic_space/umap_pa_results_k10.csv") %>% mutate(k = 10),
+  read.csv("../data/processed/acoustic_space/umap_pa_results_k15.csv") %>% mutate(k = 15),
+  read.csv("../data/processed/acoustic_space/umap_pa_results_k30.csv") %>% mutate(k = 30)
+)
+checks <- read.csv("../data/processed/acoustic_space/checks_3_4_results.csv")
+```
+
+# Question
+
+Which acoustic representation of the calls gives the clearest group structure? Candidate representations are summary MFCC features and BirdNET V2.4 embeddings. A representation is considered better when its calls form more distinct groups in a nearest-neighbour graph (higher modularity and silhouette width), and when that structure is stronger than in shuffled data.
+
+# Methods
+
+**Features.** MFCC: 179 standardised summary features per call (min, max, median, mean, variance, skewness and kurtosis of 25 coefficients). BirdNET: the 1,024-dimensional embedding from the layer before the classifier of BirdNET V2.4, for 2 s clips (the call plus real background, padded with background noise where the recording had too little).
+
+**Dimension reduction by parallel analysis.** Each feature set was standardised and run through PCA. To decide how many components to keep, the features were independently shuffled 20 times, PCA was run on each shuffled set, and the eigenvalues of the real data were compared with the 95th percentile of the shuffled eigenvalues. Components are kept from the first one until the first that does not exceed its threshold. This keeps only components that carry more variance than chance.
+
+**Projection and graph.** The retained components were projected to two dimensions with UMAP (15 neighbours, minimum distance 0). A nearest-neighbour graph (k = 15) was built on each representation, and communities were detected with the Louvain algorithm.
+
+**Scores.** Modularity (Q) measures how strongly the graph splits into communities; silhouette width measures how well each call fits its own community compared with the next closest one. Both were computed on the UMAP projection and, for the parallel-analysis components, before projection.
+
+**Null comparison.** To test whether the structure is more than the method creates, each component was shuffled independently (this keeps each component's spread but breaks the relationships among components). The same pipeline was then run on the shuffled data.
+
+# Dimension reduction
+
+```{r eigen-plot}
+#| fig-width: 9
+#| fig-height: 4.5
+ggplot(eig, aes(x = PC, y = eigenvalue)) +
+  geom_line(colour = "#408AB4") +
+  geom_point(colour = "#408AB4", size = 1) +
+  geom_line(aes(y = threshold), linetype = "dashed", colour = "grey40") +
+  facet_wrap(~space, scales = "free_x") +
+  scale_y_log10() +
+  labs(x = "Principal component", y = "Eigenvalue (log scale)",
+       caption = "Solid: observed; dashed: 95th percentile of shuffled data. Components are kept up to where the solid line falls below the dashed line.")
+```
+
+```{r pc-table}
+kept <- eig %>%
+  group_by(space) %>%
+  summarise(
+    features = ifelse(space[1] == "MFCC", 179, 1024),
+    PCs_kept = { ok <- eigenvalue > threshold; which.min(ok) - 1 },
+    variance_kept = sum(share[1:which.min(eigenvalue > threshold) - 1])
+  )
+kable(kept, digits = 3, col.names = c("Space", "Features", "PCs kept", "Variance explained by kept PCs"))
+```
+
+# Projections
+
+```{r umap-plot}
+#| fig-width: 9
+#| fig-height: 4.5
+ggplot(umap_xy, aes(x = UMAP1, y = UMAP2, colour = factor(group))) +
+  geom_point(size = 0.3, alpha = 0.4) +
+  facet_wrap(~space, scales = "free") +
+  labs(colour = "Group") +
+  guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1), ncol = 2)) +
+  theme(legend.position = "right")
+```
+
+Colours show the group of each bird. Males have many call types, so calls from one bird are not expected to form a single tight cluster, and clusters are not expected to match birds exactly.
+
+# Cluster scores
+
+## Scores across neighbourhood sizes
+
+```{r k-table}
+k_res %>%
+  mutate(space = sub(" PCA.*", "", space)) %>%
+  select(k, space, modularity, communities, silhouette) %>%
+  arrange(k, space) %>%
+  kable(digits = 3, col.names = c("k", "Space", "Modularity", "Communities", "Silhouette"))
+```
+
+```{r k-plot}
+#| fig-width: 8
+#| fig-height: 4
+ggplot(k_res %>% mutate(space = sub(" PCA.*", "", space)),
+       aes(x = factor(k), y = silhouette, fill = space)) +
+  geom_col(position = position_dodge(0.7), width = 0.6) +
+  labs(x = "Neighbours (k)", y = "Silhouette width", fill = "Space")
+```
+
+## Real data against shuffled data
+
+```{r null-table}
+checks %>%
+  transmute(Space = space, Representation = representation,
+            `Modularity (real)` = Q_real, `Modularity (shuffled)` = Q_null,
+            `Silhouette (real)` = sil_real, `Silhouette (shuffled)` = sil_null) %>%
+  kable(digits = 3)
+```
+
+The modularity of the two-dimensional projections is close to its ceiling for both spaces, even for shuffled data, so modularity barely separates them after UMAP. Silhouette width is more informative. After UMAP, both spaces are well above their shuffled values (0.47 and 0.61 against about 0.26), and BirdNET is higher. Before UMAP, the silhouettes are small (0.05 for MFCC and 0.07 for BirdNET, against 0.02 shuffled), so most of the apparent grouping appears only after projection.
+
+# Summary
+
+- Parallel analysis retains a set of components in each space, with each set holding most of the variance.
+- After UMAP projection, both spaces are clearly structured, and BirdNET separates calls better, at each neighbourhood size.
+- Modularity of the 2D projections is not informative on its own, because shuffled data also reach high values.
+- Calls do not form a clean cluster for each bird, which is expected for males with many call types.

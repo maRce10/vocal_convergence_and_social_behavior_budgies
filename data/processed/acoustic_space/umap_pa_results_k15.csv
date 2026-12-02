@@ -1,0 +1,3 @@
+space,modularity,communities,silhouette
+MFCC PCA(parallel analysis) + UMAP2D,0.9659569332106595,72,0.47105891384129006
+BirdNET PCA(parallel analysis) + UMAP2D,0.9812361127875527,117,0.6244413256645203

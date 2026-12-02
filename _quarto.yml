@@ -4,14 +4,16 @@ project:
   render:
     - index.qmd
     - scripts/stats_v06_birdnet.qmd
+    - scripts/acoustic_space_report.qmd
+    - scripts/repertoire_distances_report.qmd
 
 execute:
   freeze: auto
 
 website:
   title: "Vocal convergence and social behavior in budgerigars"
-  site-url: https://marce10.github.io/vocal-convergence-social-behavior-budgies/
-  repo-url: https://github.com/maRce10/vocal-convergence-social-behavior-budgies
+  site-url: https://marce10.github.io/vocal_convergence_and_social_behavior_budgies/
+  repo-url: https://github.com/maRce10/vocal_convergence_and_social_behavior_budgies
   page-navigation: true
   navbar:
     background: "#ffffff"
@@ -21,9 +23,13 @@ website:
         text: Home
       - href: scripts/stats_v06_birdnet.qmd
         text: Statistical analysis
+      - href: scripts/acoustic_space_report.qmd
+        text: Acoustic space
+      - href: scripts/repertoire_distances_report.qmd
+        text: Repertoire distances
     right:
       - icon: github
-        href: https://github.com/maRce10/vocal-convergence-social-behavior-budgies
+        href: https://github.com/maRce10/vocal_convergence_and_social_behavior_budgies
         aria-label: GitHub repository
 
 format:

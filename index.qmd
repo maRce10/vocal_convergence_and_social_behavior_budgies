@@ -7,14 +7,14 @@ toc: false
 
 This site contains the statistical analysis of how social interactions and vocal convergence influence each other in budgerigars (*Melopsittacus undulatus*). Twelve groups of four birds (Young and Old treatments) were recorded over five consecutive acoustic blocks, and proximity, affiliative and agonistic interactions were scored from video during the same period.
 
-Acoustic similarity between the two birds of each dyad is the energy distance between their call distributions. Calls are represented by BirdNET V2.4 embeddings of 2 s clips (each call with the real background before and after it, padded with background noise where the recording did not contain enough), band-limited to 0.5–8 kHz and reduced to the principal components kept by parallel analysis.
+Acoustic distance between the two birds of each dyad is the energy distance between their call distributions. Calls are represented by BirdNET V2.4 embeddings of 2 s clips (each call with the real background before and after it, padded with background noise where the recording did not contain enough), band-limited to 0.5–8 kHz and reduced to the principal components kept by parallel analysis.
 
 ## Analysis reports
 
 - **[Feature measurement](scripts/feature_measurement.qmd)**: how each call is measured (MFCC summaries, spectral measures, BirdNET embeddings of noise-padded clips), how the features are reduced, and how the energy distance between two birds is computed
 - **[Acoustic space](scripts/acoustic_space_report.qmd)**: how the MFCC and BirdNET call spaces were reduced (parallel analysis), projected (UMAP) and scored for grouping, against shuffled data
 - **[Repertoire distances](scripts/repertoire_distances_report.qmd)**: pairwise energy distances between birds, their precision, and how they compare between BirdNET and MFCC
-- **[Statistical analysis](scripts/stats_v06_birdnet.qmd)**: BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of acoustic change during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), and robustness checks (placebo, prior sensitivity)
+- **[Statistical analysis](scripts/stats_v06_birdnet.qmd)**: BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of change in acoustic distance during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), and robustness checks (placebo, prior sensitivity)
 
 ## Choice of acoustic representation
 
@@ -28,16 +28,18 @@ Three representations were compared by how clearly the calls form groups (modula
 
 All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are above the values expected from shuffled data, and BirdNET separates calls better than MFCC at every neighbourhood size tested (k = 10, 15 and 30). Spectral measures are barely above shuffled data (0.30 against 0.26), so they add no structure beyond the other two. BirdNET was therefore used for the analysis.
 
-## Main results
+::: {.alert .alert-info}
+## Main results {.unnumbered}
 
 - **Agonistic interactions predict later convergence.** Dyads with more agonistic interactions in one block became more similar acoustically in the next block (median −0.20, 95% CI [−0.34, −0.06]).
 - **Affiliative interactions go with convergence in the same period** (median −0.17, 95% CI [−0.29, −0.06]).
-- **Proximity has no detectable effect** on acoustic change in either direction.
-- **Acoustic similarity does not clearly predict later social behaviour.** The affiliative effect is suggestive (probability of direction 0.951, 95% CI includes zero), not credible.
-- **A placebo model found no effects of future social behaviour.** Interactions that happen *later* cannot cause a sound change that happened earlier, so any link with them would have to come from something that stays the same across time, such as two birds that are always close and always sound alike. Because future interactions show no link to acoustic change, the associations above are tied to *when* the interactions happen, and a stable pair trait is an unlikely explanation. This does not prove that interactions cause the change: it only rules out one alternative explanation.
+- **Proximity has no detectable effect** on change in acoustic distance in either direction.
+- **Acoustic distance does not clearly predict later social behaviour.** The affiliative effect is suggestive (probability of direction 0.951, 95% CI includes zero), not credible.
+- **A placebo model found no effects of future social behaviour.** Interactions that happen *later* cannot cause a sound change that happened earlier, so any link with them would have to come from something that stays the same across time, such as two birds that are always close and always sound alike. Because future interactions show no link to change in acoustic distance, the associations above are tied to *when* the interactions happen, and a stable pair trait is an unlikely explanation. This does not prove that interactions cause the change: it only rules out one alternative explanation.
+:::
 
 ::: {.figure-gallery}
-![Effects of social behavior on acoustic change and of acoustic dissimilarity on later social behavior (posterior medians and 95% credible intervals). Negative values for the acoustic responses indicate convergence.](output/figures/v06_birdnet_effects_summary.png)
+![Effects of social behavior on change in acoustic distance and of acoustic distance on later social behavior (posterior medians and 95% credible intervals). Negative values for the acoustic responses indicate convergence.](output/figures/v06_birdnet_effects_summary.png)
 :::
 
 ## Reproducibility

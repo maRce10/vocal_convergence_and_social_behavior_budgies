@@ -239,7 +239,7 @@ boot = np.array([
 energy_se = boot.std(ddof=1)
 ```
 
-This standard error is carried into the statistical model as the measurement error of each dyad's acoustic change. Distances based on few calls have large standard errors, so the model gives them less weight. Precision of the pairwise distances is shown in the [Repertoire distances](repertoire_distances_report.qmd) report.
+This standard error is carried into the statistical model as the measurement error of each dyad's change in acoustic distance. Distances based on few calls have large standard errors, so the model gives them less weight. Precision of the pairwise distances is shown in the [Repertoire distances](repertoire_distances_report.qmd) report.
 
 ::: {.alert .alert-success}
 # Summary {.unnumbered}

@@ -14,7 +14,7 @@ Acoustic distance between the two birds of each dyad is the energy distance betw
 - **[Feature measurement](scripts/feature_measurement.qmd)**: how each call is measured (MFCC summaries, spectral measures, BirdNET embeddings of noise-padded clips), how the features are reduced, and how the energy distance between two birds is computed
 - **[Acoustic space](scripts/acoustic_space_report.qmd)**: how the MFCC and BirdNET call spaces were reduced (parallel analysis), projected (UMAP) and scored for grouping, against shuffled data
 - **[Repertoire distances](scripts/repertoire_distances_report.qmd)**: pairwise energy distances between birds, their precision, and how they compare between BirdNET and MFCC
-- **[Statistical analysis](scripts/stats_v06_birdnet.qmd)**: BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of change in acoustic distance during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), and robustness checks (placebo, prior sensitivity)
+- **[Statistical analysis](scripts/stats_v06_birdnet.qmd)**: BirdNET energy distances with bootstrap measurement error, social data aligned to the acoustic blocks recorded at the same time, a model of change in acoustic distance during each period (Model 1), a joint cross-lagged model of acoustic and social responses (Model 2), a co-occurrence model of convergence and affiliation, and robustness checks (placebo, prior sensitivity)
 
 ## Choice of acoustic representation
 
@@ -23,8 +23,8 @@ Three representations were compared by how clearly the calls form groups (modula
 | Representation | Modularity | Silhouette |
 |---|---|---|
 | MFCC | 0.966 | 0.474 |
-| BirdNET (0.5–8 kHz) | 0.979 | 0.591 |
-| Spectral (0.5–8 kHz) | 0.956 | 0.303 |
+| BirdNET | 0.979 | 0.591 |
+| Spectral | 0.956 | 0.303 |
 
 All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are above the values expected from shuffled data, and BirdNET separates calls better than MFCC at every neighbourhood size tested (k = 10, 15 and 30). Spectral measures are barely above shuffled data (0.30 against 0.26), so they add no structure beyond the other two. BirdNET was therefore used for the analysis.
 
@@ -33,6 +33,7 @@ All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are ab
 
 - **Agonistic interactions predict later convergence.** Dyads with more agonistic interactions in one block became more similar acoustically in the next block (median −0.20, 95% CI [−0.34, −0.06]).
 - **Affiliative interactions go with convergence in the same period** (median −0.17, 95% CI [−0.29, −0.06]).
+- **Convergence and affiliation occur together after agonism.** In a joint model of the next block, agonistic interactions went with both convergence (median −0.31, 95% CI [−0.46, −0.17]) and more affiliative interactions (median 0.30, 95% CI [0.09, 0.52]). Dyads that converged were also more affiliative in that block (residual correlation −0.22, 95% CI [−0.39, −0.04]). Both outcomes are measured in the same block, so this shows that they occur together, not which comes first.
 - **Proximity has no detectable effect** on change in acoustic distance in either direction.
 - **Acoustic distance does not clearly predict later social behaviour.** The affiliative effect is suggestive (probability of direction 0.951, 95% CI includes zero), not credible.
 - **A placebo model found no effects of future social behaviour.** Interactions that happen *later* cannot cause a sound change that happened earlier, so any link with them would have to come from something that stays the same across time, such as two birds that are always close and always sound alike. Because future interactions show no link to change in acoustic distance, the associations above are tied to *when* the interactions happen, and a stable pair trait is an unlikely explanation. This does not prove that interactions cause the change: it only rules out one alternative explanation.
@@ -40,6 +41,8 @@ All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are ab
 
 ::: {.figure-gallery}
 ![Effects of social behavior on change in acoustic distance and of acoustic distance on later social behavior (posterior medians and 95% credible intervals). Negative values for the acoustic responses indicate convergence.](output/figures/v06_birdnet_effects_summary.png)
+
+![Co-occurrence model: agonistic interactions in one block and, in the next block, the change in acoustic distance (left; negative values indicate convergence) and affiliative interactions (right). Lines and bands are model estimates and 95% credible intervals; points are dyad-blocks.](output/figures/v06_birdnet_cooccurrence.png)
 :::
 
 ## Reproducibility

@@ -303,7 +303,8 @@ cols <- mako(10, alpha = 0.8, begin = 0.2, end = 0.75)
 
 ggcorrplot(corr_mat, type = "lower", lab = TRUE, lab_size = 4,
            colors = c(cols[1], "white", cols[10]),
-           title = "Pairwise correlations (same time)")
+           title = "Pairwise correlations (same time)",
+           ggtheme = ggplot2::theme_classic)
 
 ```
 
@@ -887,7 +888,8 @@ p_ac <- ggplot(ce_ac, aes(agolag, estimate__)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
   labs(x = "Agonistic interactions in the previous block (standardised)",
        y = "Change in acoustic distance in the block (standardised)",
-       title = "Agonism and convergence")
+       title = "Agonism and convergence") +
+  theme_classic()
 
 p_aff <- ggplot(ce_aff, aes(agolag, estimate__)) +
   geom_ribbon(aes(ymin = lower__, ymax = upper__), fill = mako(10)[4], alpha = 0.25) +
@@ -895,9 +897,12 @@ p_aff <- ggplot(ce_aff, aes(agolag, estimate__)) +
   geom_point(data = dat_chain, aes(agolag, aff_log), inherit.aes = FALSE, colour = "grey30", alpha = 0.35) +
   labs(x = "Agonistic interactions in the previous block (standardised)",
        y = "Log affiliative interactions (standardised)",
-       title = "Agonism and affiliation")
+       title = "Agonism and affiliation") +
+  theme_classic()
 
-gridExtra::grid.arrange(p_ac, p_aff, ncol = 2)
+chain_gg <- gridExtra::arrangeGrob(p_ac, p_aff, ncol = 2)
+grid::grid.draw(chain_gg)
+ggsave("./output/figures/v06_birdnet_cooccurrence.png", chain_gg, width = 12, height = 5.3, dpi = 300)
 ```
 
 ```{r chain-scatter}
@@ -910,7 +915,8 @@ ggplot(dat_chain, aes(ac, aff_log, colour = agolag)) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
   labs(x = "Change in acoustic distance in the block (standardised; negative = convergence)",
        y = "Log affiliative interactions in the block (standardised)",
-       title = "Convergence and affiliation in the same block")
+       title = "Convergence and affiliation in the same block") +
+  theme_classic()
 ```
 
 <!-- '&nbsp;' adds blank space -->

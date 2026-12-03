@@ -298,6 +298,7 @@ n_models
 ```{r predictor correlations}
 
 corr_mat <- cor(dat[, c("ac", "prox", "ago", "aff")], use = "pairwise.complete.obs")
+dimnames(corr_mat) <- rep(list(c("Acoustic distance", "Proximity", "Agonistic", "Affiliative")), 2)
 
 cols <- mako(10, alpha = 0.8, begin = 0.2, end = 0.75)
 

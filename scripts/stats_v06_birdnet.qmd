@@ -499,7 +499,7 @@ c_m1_trt <- coef_stats(mod_m1, "^b_treatmentYoung$")
 l_m1 <- loo_stats(loo_m1, loo_m1_null)
 ```
 
-::: {.alert .alert-info}
+::: {.alert .alert-success}
 ###### Summary {.unnumbered .unlisted}
 
 #### Model summary
@@ -645,7 +645,7 @@ l_m2 <- lapply(resps, function(r) loo_stats(loo_m2[[r]], loo_m2_null[[r]]))
 names(l_m2) <- resps
 ```
 
-::: {.alert .alert-info}
+::: {.alert .alert-success}
 ###### Summary {.unnumbered .unlisted}
 
 #### Model summary
@@ -707,7 +707,7 @@ c_pl_aff <- coef_stats(mod_placebo, "^b_afflead$")
 pl_flag <- any(sapply(list(c_pl_prox, c_pl_ago, c_pl_aff), support) != "not supported")
 ```
 
-::: {.alert .alert-info}
+::: {.alert .alert-success}
 ###### Summary {.unnumbered .unlisted}
 
 #### Model summary
@@ -768,7 +768,7 @@ sens <- do.call(rbind, lapply(seq_len(nrow(key_effects)), function(i) {
 sens
 ```
 
-::: {.alert .alert-info}
+::: {.alert .alert-success}
 ###### Summary {.unnumbered .unlisted}
 
 #### Interpretation

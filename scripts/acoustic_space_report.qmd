@@ -16,11 +16,6 @@ execute:
   message: false
 ---
 
-```{r setup}
-library(knitr)
-library(viridisLite)
-```
-
 ::: {.alert .alert-info}
 # Purpose {.unnumbered .unlisted}
 
@@ -29,6 +24,11 @@ library(viridisLite)
 - Compare every score with shuffled data as the reference
 - The result is the basis for using BirdNET in the [statistical analysis](stats_v06_birdnet.qmd)
 :::
+
+```{r setup}
+library(knitr)
+library(viridisLite)
+```
 
 # Question
 
@@ -128,8 +128,8 @@ sil <- sapply(ks, function(k) {
   sapply(sp_names, function(s) k_res$silhouette[k_res$k == k & k_res$space == s])
 })
 barplot(sil, beside = TRUE, col = mako(4)[2:4], names.arg = paste("k =", ks),
-        ylab = "Silhouette width", xlab = "Neighbours (k)", ylim = c(0, 0.7))
-legend("topright", legend = sp_names, fill = mako(4)[2:4], bty = "n")
+        ylab = "Silhouette width", xlab = "Neighbours (k)", ylim = c(0, 0.8))
+legend("top", legend = sp_names, fill = mako(4)[2:4], bty = "n", horiz = TRUE)
 ```
 
 ## Real data against shuffled data
@@ -150,9 +150,11 @@ kable(null_tab, digits = 3, row.names = FALSE)
 
 The modularity of the two-dimensional projections is close to its ceiling for all three spaces, even for shuffled data, so modularity barely separates them after UMAP. Silhouette width is more informative. After UMAP, BirdNET (0.59) and MFCC (0.47) are well above their shuffled values (about 0.27 and 0.26), with BirdNET higher. Spectral features reach 0.30, against 0.26 for shuffled data, so they show little grouping beyond what UMAP produces from random data. Before UMAP, MFCC (0.05) and BirdNET (0.07) are above their shuffled values (0.02 and 0.03). For spectral features the silhouette before UMAP (0.05) is lower than its shuffled value (0.07), so their PC-level structure is no clearer than chance.
 
-# Summary
+::: {.alert .alert-success}
+# Summary {.unnumbered}
 
 - Parallel analysis retains a set of components in each space, with each set holding most of the variance.
 - After UMAP projection, MFCC and BirdNET are clearly structured, and BirdNET separates calls better than MFCC at each neighbourhood size (k = 10, 15 and 30). Spectral features are barely above their shuffled values, so they do not add structure beyond the other two.
 - Modularity of the 2D projections is not informative on its own, because shuffled data also reach high values.
 - Calls do not form a clean cluster for each bird, which is expected for males with many call types.
+:::

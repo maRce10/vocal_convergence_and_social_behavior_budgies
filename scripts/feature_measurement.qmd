@@ -16,10 +16,6 @@ execute:
   message: false
 ---
 
-```{r setup}
-library(knitr)
-```
-
 ::: {.alert .alert-info}
 # Purpose {.unnumbered .unlisted}
 
@@ -27,6 +23,10 @@ library(knitr)
 - Show how the features are reduced to principal components by parallel analysis
 - Show how the energy distance between two birds and its bootstrap standard error are computed, so the analysis can be reproduced
 :::
+
+```{r setup}
+library(knitr)
+```
 
 # Overview
 
@@ -241,9 +241,11 @@ energy_se = boot.std(ddof=1)
 
 This standard error is carried into the statistical model as the measurement error of each dyad's acoustic change. Distances based on few calls have large standard errors, so the model gives them less weight. Precision of the pairwise distances is shown in the [Repertoire distances](repertoire_distances_report.qmd) report.
 
-# Summary
+::: {.alert .alert-success}
+# Summary {.unnumbered}
 
 - Calls are measured with MFCC summaries, spectral measures or BirdNET embeddings, all in the same 0.5–8 kHz band.
 - Parallel analysis keeps only the principal components that carry more variance than chance.
 - The distance between two birds is their energy distance, computed on the kept components of each block, with a bootstrap standard error.
 - The BirdNET embedding of noise-filled 2 s clips is the representation used in the statistical analysis.
+:::

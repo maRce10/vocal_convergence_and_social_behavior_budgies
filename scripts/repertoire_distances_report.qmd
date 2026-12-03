@@ -16,6 +16,14 @@ execute:
   message: false
 ---
 
+::: {.alert .alert-info}
+# Purpose {.unnumbered .unlisted}
+
+- Show how different the call repertoires of birds are, pair by pair, in the BirdNET space (the one used in the analysis) and in the MFCC space
+- Check how precise each energy distance is, from its bootstrap standard error
+- Check whether the two spaces agree on which pairs differ most
+:::
+
 ```{r setup}
 library(knitr)
 library(viridisLite)
@@ -44,14 +52,6 @@ bn_d <- prep(energy_birdnet, "BirdNET")
 mf_d <- prep(energy_mfcc, "MFCC")
 both <- rbind(bn_d, mf_d)
 ```
-
-::: {.alert .alert-info}
-# Purpose {.unnumbered .unlisted}
-
-- Show how different the call repertoires of birds are, pair by pair, in the BirdNET space (the one used in the analysis) and in the MFCC space
-- Check how precise each energy distance is, from its bootstrap standard error
-- Check whether the two spaces agree on which pairs differ most
-:::
 
 # What is measured
 
@@ -189,8 +189,10 @@ mtext(paste0("Spearman rho = ", round(rho, 2), ", n = ", nrow(wide), " pairs"), 
 
 The two measures are correlated (Spearman rho = `r round(rho, 2)` across the `r nrow(wide)` shared pairs), but not identically, so the choice of space changes which pairs look most different.
 
-# Summary
+::: {.alert .alert-success}
+# Summary {.unnumbered}
 
 - Pairwise energy distances are available for `r nrow(bn_d)` BirdNET pairs in `r length(unique(bn_d$group.1))` groups across `r length(unique(bn_d$block))` blocks.
 - `r sum(both$precision > 2)` of the `r nrow(both)` distances in both spaces are more than 2 bootstrap SEs from zero.
 - The two spaces give correlated but not identical distances, so the main analysis depends on the choice of acoustic representation.
+:::

@@ -1,5 +1,5 @@
 ---
-title: Distangling the effects of social interactions and acoustic convergence
+title: Disentangling the effects of social interactions and acoustic convergence
 subtitle: "Vocal convergence and social behavior in budgies (BirdNET energy distance, aligned blocks)"
 author: <a href="https://marce10.github.io/">Marcelo Araya-Salas</a>
 date: "`r Sys.Date()`"

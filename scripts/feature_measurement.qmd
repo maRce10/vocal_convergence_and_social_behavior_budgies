@@ -249,3 +249,20 @@ This standard error is carried into the statistical model as the measurement err
 - The distance between two birds is their energy distance, computed on the kept components of each block, with a bootstrap standard error.
 - The BirdNET embedding of noise-filled 2 s clips is the representation used in the statistical analysis.
 :::
+
+------------------------------------------------------------------------
+
+::: {.callout-note collapse="true"}
+## Session information {.unnumbered .unlisted}
+
+```{r session info}
+#| echo: false
+
+# if devtools is installed use devtools::session_info()
+if (requireNamespace("devtools", quietly = TRUE)) {
+  devtools::session_info()
+} else {
+  sessionInfo()
+}
+```
+:::

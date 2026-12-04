@@ -48,9 +48,7 @@ Which acoustic representation of the calls gives the clearest group structure? C
 
 # Dimension reduction
 
-## Why reduce the features
-
-Each feature set has many features that are strongly correlated with each other. The 1,024 BirdNET values, for example, are not 1,024 independent descriptions of a call: many of them change together. If the distances between calls were computed on all the raw features, groups of correlated features would count several times, and features that carry mostly noise would add random variation to every distance. Principal component analysis (PCA) solves the first problem: it rotates the standardised features into new axes (principal components, PCs) that are uncorrelated, ordered from the one that carries the most variance to the one that carries the least. The remaining question is how many of these components to keep, so that the components that describe real differences between calls are kept and the ones that only describe noise are dropped.
+Each feature set was standardised and run through principal component analysis (PCA), and parallel analysis set how many principal components (PCs) to keep.
 
 ## How parallel analysis decides how many components to keep
 
@@ -180,4 +178,21 @@ The modularity of the two-dimensional projections is close to its ceiling for al
 - After UMAP projection, MFCC and BirdNET are clearly structured, and BirdNET separates calls better than MFCC at each neighbourhood size (k = 10, 15 and 30). Spectral features are barely above their shuffled values, so they do not add structure beyond the other two.
 - Modularity of the 2D projections is not informative on its own, because shuffled data also reach high values.
 - Calls do not form a clean cluster for each bird, which is expected for males with many call types.
+:::
+
+------------------------------------------------------------------------
+
+::: {.callout-note collapse="true"}
+## Session information {.unnumbered .unlisted}
+
+```{r session info}
+#| echo: false
+
+# if devtools is installed use devtools::session_info()
+if (requireNamespace("devtools", quietly = TRUE)) {
+  devtools::session_info()
+} else {
+  sessionInfo()
+}
+```
 :::

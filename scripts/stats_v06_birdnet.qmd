@@ -106,6 +106,13 @@ sketchy::load_packages(packages = packages)
 
 # Data preparation
 
+## Study design
+
+- 12 groups of 4 birds (48 birds, 6 groups in each treatment, Young and Old), giving 6 dyads per group and 72 dyads in total
+- Calls were recorded in **5 acoustic blocks** (49,573 calls across all blocks). Social behavior was scored from video in **4 social blocks**, each recorded during the next acoustic block (see the alignment check below), so acoustic block 1 has no social data and serves as the acoustic baseline
+- Proximity was scored by scan sampling (about 22 scans per dyad per block). Affiliative and agonistic interactions were recorded as edge lists of actor and recipient
+- The unit of analysis is the **dyad in a block**: one acoustic distance and one set of social measures per pair of birds per block
+
 ## Acoustic distances with measurement error
 
 - Use the principal components of the BirdNET embeddings that parallel analysis keeps (see [Feature measurement](feature_measurement.qmd)), keeping individual/blocks with at least 10 calls. **Acoustic block 1 is kept** as the baseline, and birds with **at least 10 calls** are used: the bootstrap SE below down-weights imprecise distances, so birds with 10 to 24 calls can contribute instead of being discarded (below 10 calls the energy distance itself becomes unreliable)
@@ -417,6 +424,8 @@ any_credible <- function(...) any(sapply(list(...), support) == "credible")
 - Response: acoustic distance (energy distance, standardized) at time *t*, with its bootstrap SE (`se()`), so imprecise distances weigh less
 - Predictors: acoustic distance at *t - 1*, proximity, agonistic and affiliative interactions recorded **during** time *t*, and treatment. Because the previous acoustic distance is controlled, the social coefficients describe the **change** in acoustic distance over a period in which the dyad interacted more or less: a negative slope means more interaction goes with more convergence
 - Uses acoustic block 1 as the baseline for the first social period
+- **Random effects**: a group intercept, because dyads in the same group share their social and acoustic environment, and a **multi-membership** intercept for the two birds of the dyad (`mm(indiv.1, indiv.2)`). Each bird appears in three dyads, so a bird that is acoustically unusual or very social would otherwise make its three dyads look alike; the multi-membership term gives each bird one effect that is shared by all its dyads
+- **Priors**: all variables are standardized, so `normal(0, 0.5)` on the slopes means that effects larger than about 1 SD of the response per SD of the predictor are considered unlikely, while the data still decide the direction and size of the effect. Intercepts get `normal(0, 1)`, and the random-effect SDs and residual SD get exponential priors that favour moderate values. The prior sensitivity check below doubles the slope prior SD
 - Compared against a null without the social predictors
 
 ```{r fit model 1}
@@ -849,10 +858,10 @@ This section tests whether dyads whose agonistic interactions went with converge
 
 A joint Gaussian model has two responses in block *t+1*, both predicted by agonistic interactions in block *t*, with treatment, group and dyad random effects:
 
-- change in acoustic distance (with its bootstrap SE) on agonistic interactions in *t*;
+- acoustic distance in *t+1* (with its bootstrap SE) on agonistic interactions in *t* and acoustic distance in *t*, so the agonism effect is on the change in acoustic distance (as in Models 1 and 2);
 - log affiliative interactions (standardised) on agonistic interactions in *t* and affiliative interactions in *t*.
 
-The residual correlation between the two responses measures whether convergence and affiliation occur together after agonism is accounted for. The model has 151 dyad-blocks from 60 dyads. It uses brms default priors, because the custom priors could not be matched to the model's parameters.
+The residual correlation between the two responses measures whether convergence and affiliation occur together after agonism and the previous block's values are accounted for. The model has 140 dyad-blocks from 57 dyads, and is fitted in `scripts/chain_model_birdnet.R`. It uses brms default priors, because the custom priors could not be matched to the model's parameters.
 
 ```{r chain-setup}
 chain_fit <- readRDS("./data/processed/fits/brms_chain_birdnet.rds")
@@ -861,7 +870,7 @@ chain_eff <- read.csv("./data/processed/chain_effects_birdnet.csv")
 zc <- function(x) (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
 dat_chain <- dat
 dat_chain$aff_log <- zc(log1p(dat_chain$affiliative))
-dat_chain <- dat_chain[complete.cases(dat_chain[, c("ac", "acse", "agolag", "afflag", "aff_log",
+dat_chain <- dat_chain[complete.cases(dat_chain[, c("ac", "acse", "aclag", "agolag", "afflag", "aff_log",
                                                     "treatment", "group", "indiv.1", "indiv.2")]), ]
 ```
 
@@ -874,21 +883,27 @@ knitr::kable(data.frame(
   check.names = FALSE))
 ```
 
-Convergence is coded as negative. Agonistic interactions in *t* go with convergence in *t+1* and with more affiliative interactions in *t+1*. After accounting for agonism, the negative residual correlation means dyads that converged in *t+1* were also more affiliative in *t+1*.
+Convergence is coded as negative. Agonistic interactions in *t* go with convergence in *t+1* and with more affiliative interactions in *t+1*. The residual correlation is negative, so dyads that converged more in *t+1* also tended to be more affiliative in *t+1*, but its 95% CI includes zero (probability of direction `r round(chain_eff$pd[3], 2)`), so this co-occurrence is suggestive, not credible.
+
+In the plots below, each point's acoustic distance is adjusted to the mean previous distance (observed distance minus the persistence slope times the dyad's previous distance, centred), so the points are on the same scale as the model line.
 
 ```{r chain-plots}
 #| fig-width: 9
 #| fig-height: 4
 ce_ac <- conditional_effects(chain_fit, effects = "agolag", resp = "ac", re_formula = NA)[[1]]
+
+# acoustic distance adjusted to the mean previous distance (the change in acoustic distance)
+b_lag <- fixef(chain_fit)["ac_aclag", "Estimate"]
+dat_chain$ac_adj <- dat_chain$ac - b_lag * (dat_chain$aclag - mean(dat_chain$aclag))
 ce_aff <- conditional_effects(chain_fit, effects = "agolag", resp = "afflog", re_formula = NA)[[1]]
 
 p_ac <- ggplot(ce_ac, aes(agolag, estimate__)) +
   geom_ribbon(aes(ymin = lower__, ymax = upper__), fill = mako(10)[4], alpha = 0.25) +
   geom_line(colour = mako(10)[4], linewidth = 1) +
-  geom_point(data = dat_chain, aes(agolag, ac), inherit.aes = FALSE, colour = "grey30", alpha = 0.35) +
+  geom_point(data = dat_chain, aes(agolag, ac_adj), inherit.aes = FALSE, colour = "grey30", alpha = 0.35) +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
   labs(x = "Agonistic interactions in the previous block (standardised)",
-       y = "Change in acoustic distance in the block (standardised)",
+       y = "Acoustic distance, adjusted for previous block (standardised)",
        title = "Agonism and convergence") +
   theme_classic()
 
@@ -909,12 +924,12 @@ ggsave("./output/figures/v06_birdnet_cooccurrence.png", chain_gg, width = 12, he
 ```{r chain-scatter}
 #| fig-width: 6
 #| fig-height: 4.5
-ggplot(dat_chain, aes(ac, aff_log, colour = agolag)) +
+ggplot(dat_chain, aes(ac_adj, aff_log, colour = agolag)) +
   geom_point(alpha = 0.7) +
   scale_colour_gradient(low = "grey80", high = mako(10)[4], name = "Agonism\n(previous block)") +
   geom_vline(xintercept = 0, linetype = "dashed", colour = "grey40") +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "grey40") +
-  labs(x = "Change in acoustic distance in the block (standardised; negative = convergence)",
+  labs(x = "Acoustic distance, adjusted for previous block (standardised)",
        y = "Log affiliative interactions in the block (standardised)",
        title = "Convergence and affiliation in the same block") +
   theme_classic()
@@ -933,7 +948,7 @@ Acoustic distance metric: **BirdNET energy distance** (2 s noise-padded clips, b
 - **Social -> later change in acoustic distance** (Model 2): proximity `r support(c_m2_ac_prox)`, agonistic `r support(c_m2_ac_ago)`, affiliative `r support(c_m2_ac_aff)`.
 - **Acoustic distance -> later social behavior** (Model 2): proximity `r support(c_m2_close)`, agonistic `r support(c_m2_ago)`, affiliative `r support(c_m2_aff)`.
 - **Robustness**: placebo `r if (!pl_flag) "passed" else "not clean"`; largest shift of a key effect under a wider prior `r sprintf("%.3f", max(abs(sens$shift)))`.
-- **Co-occurrence** (joint model, n = `r nrow(dat_chain)` dyad-blocks): agonistic interactions in one block go with convergence in the next (`r sprintf('%.2f', chain_eff$median[1])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[1])`, `r sprintf('%.2f', chain_eff$hi[1])`]) and with more affiliative interactions in the next (`r sprintf('%.2f', chain_eff$median[2])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[2])`, `r sprintf('%.2f', chain_eff$hi[2])`]). Convergence and affiliation co-occur in the same block after accounting for agonism (residual correlation `r sprintf('%.2f', chain_eff$median[3])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[3])`, `r sprintf('%.2f', chain_eff$hi[3])`]). This is co-occurrence, not sequence.
+- **Co-occurrence** (joint model, n = `r nrow(dat_chain)` dyad-blocks): agonistic interactions in one block go with convergence in the next (`r sprintf('%.2f', chain_eff$median[1])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[1])`, `r sprintf('%.2f', chain_eff$hi[1])`]) and with more affiliative interactions in the next (`r sprintf('%.2f', chain_eff$median[2])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[2])`, `r sprintf('%.2f', chain_eff$hi[2])`]). Convergence and affiliation tend to co-occur in the same block after accounting for agonism, but this is suggestive only (residual correlation `r sprintf('%.2f', chain_eff$median[3])`, 95% CI [`r sprintf('%.2f', chain_eff$lo[3])`, `r sprintf('%.2f', chain_eff$hi[3])`]). This is co-occurrence, not sequence.
 :::
 
 <!-- '---' adds a gray vertical line -->

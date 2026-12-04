@@ -33,7 +33,7 @@ All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are ab
 
 - **Agonistic interactions predict later convergence.** Dyads with more agonistic interactions in one block became more similar acoustically in the next block (median −0.20, 95% CI [−0.34, −0.06]).
 - **Affiliative interactions go with convergence in the same period** (median −0.17, 95% CI [−0.29, −0.06]).
-- **Convergence and affiliation occur together after agonism.** In a joint model of the next block, agonistic interactions went with both convergence (median −0.31, 95% CI [−0.46, −0.17]) and more affiliative interactions (median 0.30, 95% CI [0.09, 0.52]). Dyads that converged were also more affiliative in that block (residual correlation −0.22, 95% CI [−0.39, −0.04]). Both outcomes are measured in the same block, so this shows that they occur together, not which comes first.
+- **Agonism is followed by both convergence and affiliation.** In a joint model of the next block, agonistic interactions went with convergence (median −0.23, 95% CI [−0.36, −0.10], controlling for the previous acoustic distance) and with more affiliative interactions (median 0.33, 95% CI [0.11, 0.55]). Dyads that converged more also tended to be more affiliative in that block, but this is suggestive only (residual correlation −0.15, 95% CI [−0.32, 0.03]).
 - **Proximity has no detectable effect** on change in acoustic distance in either direction.
 - **Acoustic distance does not clearly predict later social behaviour.** The affiliative effect is suggestive (probability of direction 0.951, 95% CI includes zero), not credible.
 - **A placebo model found no effects of future social behaviour.** Interactions that happen *later* cannot cause a sound change that happened earlier, so any link with them would have to come from something that stays the same across time, such as two birds that are always close and always sound alike. Because future interactions show no link to change in acoustic distance, the associations above are tied to *when* the interactions happen, and a stable pair trait is an unlikely explanation. This does not prove that interactions cause the change: it only rules out one alternative explanation.
@@ -42,7 +42,7 @@ All three representations use the same 0.5–8 kHz band. MFCC and BirdNET are ab
 ::: {.figure-gallery}
 ![Effects of social behavior on change in acoustic distance and of acoustic distance on later social behavior (posterior medians and 95% credible intervals). Negative values for the acoustic responses indicate convergence.](output/figures/v06_birdnet_effects_summary.png)
 
-![Co-occurrence model: agonistic interactions in one block and, in the next block, the change in acoustic distance (left; negative values indicate convergence) and affiliative interactions (right). Lines and bands are model estimates and 95% credible intervals; points are dyad-blocks.](output/figures/v06_birdnet_cooccurrence.png)
+![Co-occurrence model: agonistic interactions in one block and, in the next block, the acoustic distance adjusted for the previous block's distance (left; lower values indicate convergence) and affiliative interactions (right). Lines and bands are model estimates and 95% credible intervals; points are dyad-blocks.](output/figures/v06_birdnet_cooccurrence.png)
 :::
 
 ## Reproducibility

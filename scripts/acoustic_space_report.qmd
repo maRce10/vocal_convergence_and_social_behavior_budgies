@@ -38,7 +38,7 @@ Which acoustic representation of the calls gives the clearest group structure? C
 
 **Features.** All three representations use the same frequency band, 0.5–8 kHz, so that they are compared on the same frequencies. MFCC: 179 standardised summary features per call (min, max, median, mean, variance, skewness and kurtosis of 25 coefficients, 175 features, plus the mean and variance of the first and second derivatives, 4 features), computed in the 0.5–8 kHz band with a 512-sample window and 50% overlap. BirdNET: the 1,024-dimensional embedding from the layer before the classifier of BirdNET V2.4, for 2 s clips (the call plus real background, padded with background noise where the recording had too little). The clips were band-limited to 0.5–8 kHz before embedding. Spectral analysis: 27 spectral and temporal measures per call from warbleR's `spectro_analysis`, in the same band, window and overlap as MFCC. The code for each feature set is on the [Feature measurement](feature_measurement.qmd) page.
 
-**Dimension reduction by parallel analysis.** Each feature set was standardised and run through PCA. To decide how many components to keep, the features were independently shuffled 20 times, PCA was run on each shuffled set, and the eigenvalues of the real data were compared with the 95th percentile of the shuffled eigenvalues. Components are kept from the first one until the first that does not exceed its threshold. This keeps only components that carry more variance than chance.
+**Dimension reduction by parallel analysis.** Each feature set was standardised and run through PCA, and parallel analysis (20 shuffles, 95th percentile threshold) set how many components to keep. This keeps only components that carry more variance than chance. The procedure is explained step by step in the [Dimension reduction](#dimension-reduction) section.
 
 **Projection and graph.** The retained components were projected to two dimensions with UMAP (15 neighbours, minimum distance 0). A nearest-neighbour graph (k = 15) was built on each representation, and communities were detected with the Louvain algorithm.
 
@@ -47,6 +47,25 @@ Which acoustic representation of the calls gives the clearest group structure? C
 **Null comparison.** To test whether the structure is more than the method creates, each component was shuffled independently (this keeps each component's spread but breaks the relationships among components). The same pipeline was then run on the shuffled data.
 
 # Dimension reduction
+
+## Why reduce the features
+
+Each feature set has many features that are strongly correlated with each other. The 1,024 BirdNET values, for example, are not 1,024 independent descriptions of a call: many of them change together. If the distances between calls were computed on all the raw features, groups of correlated features would count several times, and features that carry mostly noise would add random variation to every distance. Principal component analysis (PCA) solves the first problem: it rotates the standardised features into new axes (principal components, PCs) that are uncorrelated, ordered from the one that carries the most variance to the one that carries the least. The remaining question is how many of these components to keep, so that the components that describe real differences between calls are kept and the ones that only describe noise are dropped.
+
+## How parallel analysis decides how many components to keep
+
+The variance carried by each component is its **eigenvalue**. Because the features are standardised (each has variance 1), the eigenvalues add up to the number of features, and an eigenvalue of 1 means that the component carries as much variance as a single original feature.
+
+Even random data with no structure produce some components with eigenvalues above 1, just from sampling variation. Parallel analysis estimates how large these chance eigenvalues are, using data that have the same features but no relationships among them:
+
+1. Each feature is shuffled independently across calls. This keeps the values (and spread) of every feature, but breaks any association between features, so the shuffled data have no real structure.
+2. PCA is run on the shuffled data, and its eigenvalues are recorded.
+3. Steps 1 and 2 are repeated 20 times. For each component position (PC1, PC2, ...), the 95th percentile of the 20 shuffled eigenvalues is the threshold: the variance that a component in that position can reach by chance alone.
+4. The real eigenvalues are compared with these thresholds. Components are kept from PC1 onwards for as long as the real eigenvalue is above its threshold, and the first component that falls below it, and all after it, are dropped.
+
+A component that is kept therefore carries more variance than 95% of the components that chance alone produces in that position. The kept components are the ones used for the UMAP projections and cluster scores below, and, for BirdNET, for the energy distances in the [statistical analysis](stats_v06_birdnet.qmd).
+
+## Eigenvalues of each feature set
 
 ```{r eigen-plot}
 #| fig-width: 9
@@ -63,7 +82,9 @@ for (s in c("MFCC", "BirdNET", "Spectral")) {
 par(op)
 ```
 
-Solid: observed; dashed: 95th percentile of shuffled data. Components are kept up to where the solid line falls below the dashed line.
+Solid: observed eigenvalues; dashed: 95th percentile of the shuffled eigenvalues (the chance threshold). Components are kept up to where the solid line falls below the dashed line. The threshold sits slightly above 1 and is almost flat, because with tens of thousands of calls random data cannot produce large eigenvalues. The observed eigenvalues fall steeply over the first components and then cross the threshold.
+
+## Components kept
 
 ```{r pc-table}
 eig <- read.csv("../data/processed/acoustic_space/space_eigenvalues.csv")
@@ -80,6 +101,8 @@ kept <- do.call(rbind, lapply(split(eig, eig$space), function(d) {
 }))
 kable(kept, digits = 3, row.names = FALSE)
 ```
+
+Parallel analysis keeps `r kept$"PCs kept"[kept$Space == "MFCC"]` of 179 components for MFCC, `r kept$"PCs kept"[kept$Space == "BirdNET"]` of 1,024 for BirdNET and `r kept$"PCs kept"[kept$Space == "Spectral"]` of 27 for spectral measures. In each case the kept components hold most of the variance (`r round(100 * min(kept$"Variance explained by kept PCs"))`% to `r round(100 * max(kept$"Variance explained by kept PCs"))`%), and the rest of the variance is spread so thinly over the many discarded components that none of them carries more than chance. BirdNET keeps the most components, as it starts from many more features.
 
 # Projections
 

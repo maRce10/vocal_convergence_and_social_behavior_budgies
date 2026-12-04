@@ -170,7 +170,7 @@ The noise fill matters because a clip padded with silence would describe the pad
 
 ## Reducing the features
 
-Each feature set is standardised and run through principal component analysis (PCA). The number of components is set by parallel analysis: the features are shuffled independently 20 times, and components are kept from the first one while its eigenvalue is greater than the 95th percentile of the shuffled eigenvalues. This keeps only components that carry more variance than chance. The R version is in `band_matched_r.R` (spectral and BirdNET features), and the Python version for BirdNET is in `pcs_bp.py`. The MFCC components were computed in Python outside this repository.
+Each feature set is standardised and run through principal component analysis (PCA). The number of components is set by parallel analysis: the features are shuffled independently 20 times, and components are kept from the first one while its eigenvalue is greater than the 95th percentile of the shuffled eigenvalues. This keeps only components that carry more variance than chance. Why the features are reduced and how the threshold works are explained step by step in the [Acoustic space](acoustic_space_report.qmd#dimension-reduction) report. The R version is in `band_matched_r.R` (spectral and BirdNET features), and the Python version for BirdNET is in `pcs_bp.py`. The MFCC components were computed in Python outside this repository.
 
 ```{r parallel-analysis-code}
 sp <- readRDS("../birdnet_work/spectro_analysis.RDS")
